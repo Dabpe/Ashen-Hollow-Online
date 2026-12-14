@@ -1,4 +1,5 @@
 """Server-owned rules for the small-deck match and training modes."""
+from collections import Counter
 from dataclasses import dataclass, field
 from secrets import SystemRandom
 from typing import Literal, NotRequired, TypedDict
@@ -777,6 +778,17 @@ class Table:
                 self.touch_private(viewer)
         return public
 
+    def public_discard_pile(self) -> dict:
+        """Current face-up pile only: no instance IDs, discard order, or hidden cards."""
+        counts = Counter(kind for _, kind in self.discard)
+        event_names = {"conspiracy": "Conspiracy", "night": "Night"}
+        entries = []
+        for kind, count in counts.items():
+            name = CARDS[kind][0] if kind in CARDS else event_names.get(kind, "Unknown card")
+            entries.append({"kind": kind, "name": name, "count": count})
+        entries.sort(key=lambda entry: (entry["name"], entry["kind"]))
+        return {"total": len(self.discard), "cards": entries}
+
     def snapshot(self, seat_id: int) -> dict:
         """Return only fields this viewer is allowed to receive."""
         own = self.seats[seat_id]
@@ -829,6 +841,7 @@ class Table:
             "finalSides": [{"id": i, "team": "witches" if p.witch_aligned else "town"}
                            for i, p in enumerate(self.seats)] if self.phase == "match_over" else None,
             "players": seats, "log": self.log[-15:],
+            "discardPile": self.public_discard_pile() if self.mode == "match" else None,
             "tryalsPerPlayer": (setup_for(len(self.seats)).tryals_per_player
                                 if len(self.seats) >= 4 and self.mode != "scripted" else None),
             "tryalTarget": self.trial_target, "deadlineMs": self.deadline_ms, "outcome": self.outcome,
