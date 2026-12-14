@@ -11,7 +11,7 @@ type Mode = "match" | "opening" | "scripted";
 type SeatKey = { code: string; token: string };
 type AccessStatus = {required: boolean; allowed: boolean; inviteBase: string | null};
 type Card = { id: string; kind: string; name: string; effect: number; detail: string; targets: number[] };
-type TableCard = {id: string; kind: string; name: string; color: "red" | "blue"; points?: number};
+type TableCard = {id: string; kind: string; name: string; color: "red" | "blue" | "green"; points?: number};
 type Player = { id: number; name: string; bot: boolean; alive: boolean; count: number; accusations: number; tryals: (string | null)[]; tableCards: TableCard[] };
 type PublicEvent = {
   id: number; text: string; day: number;
@@ -62,6 +62,7 @@ function PlayerProfile({player, hasCat, onClose}: {player: Player; hasCat: boole
   const ref = useRef<HTMLDialogElement>(null);
   const actor = characterPreviews[portraitFor(player)];
   const revealed = player.tryals.filter(face => face !== null).length;
+  const stocks = player.tableCards.filter(c => c.kind === "stocks").length;
   useEffect(() => { ref.current?.showModal(); }, []);
   return <dialog ref={ref} className="profile-inspector" aria-labelledby="profile-heading"
     onClose={onClose} onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}>
@@ -80,13 +81,14 @@ function PlayerProfile({player, hasCat, onClose}: {player: Player; hasCat: boole
             <span aria-hidden="true">{face ? "✧" : "◇"}</span>{face ?? "Face down"}
           </li>)}</ol></section>
       <section><h3>Cards on the table</h3>
-        <p>{[...(hasCat ? ["Black Cat"] : []), ...player.tableCards.filter(c => c.kind !== "black_cat").map(c => c.name)]
-          .join(" · ") || "None"}</p></section>
+        <p>{[...(hasCat ? ["Black Cat"] : []), ...player.tableCards.filter(c => c.kind !== "black_cat" && c.kind !== "stocks").map(c => c.name), ...(stocks ? [`Stocks ×${stocks}`] : [])]
+          .join(" · ") || "None"}</p>
+        {stocks > 0 && <p>Next {stocks === 1 ? "turn is skipped" : `${stocks} turns are skipped`}.</p>}</section>
       <p>{player.count} {player.count === 1 ? "card" : "cards"} in hand · faces private</p>
     </section>
   </dialog>;
 }
-const illustratedCards = new Set(["evidence", "accusation", "witness", "alibi", "piety", "asylum", "curse", "scapegoat", "black_cat"]);
+const illustratedCards = new Set(["evidence", "accusation", "witness", "alibi", "piety", "asylum", "curse", "scapegoat", "black_cat", "stocks"]);
 function CardArt({kind, className}: {kind: string; className: string}) {
   return illustratedCards.has(kind)
     ? <span className={`relic-illustration ${className}`} data-art={kind} aria-hidden="true" />
@@ -99,6 +101,7 @@ const cardGuide: Record<string, {tone: string; label: string; target: string}> =
   alibi: {tone:"green", label:"Green · Action", target:"Choose another living player."},
   piety: {tone:"blue", label:"Blue · Protection", target:"Choose another living player. It doesn’t stop cards moved by Scapegoat."},
   asylum: {tone:"blue", label:"Blue · Protection", target:"Choose another living player."},
+  stocks: {tone:"green", label:"Green · Skip turn", target:"Choose another living player. Each copy skips one of their turns."},
   curse: {tone:"green", label:"Green · Action", target:"Choose another player, then one of their face-up Blue cards."},
   scapegoat: {tone:"green", label:"Green · Action", target:"Choose a source with table cards, then a different living player to receive them. Neither seat can be yours."},
   black_cat: {tone:"blue", label:"Blue · Table marker", target:"Choose another living player when this card can be played."},
@@ -668,7 +671,10 @@ function App() {
                 <div><span aria-hidden="true" className="deck-discard">◇</span><small>Discard</small></div>
               </div>
             </>}
-            {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`}
+            {seatsVisible.map((p, i) => {
+              const stocks = p?.tableCards.filter(c => c.kind === "stocks").length ?? 0;
+              const playedCards = p?.tableCards.filter(c => c.kind !== "black_cat" && c.kind !== "stocks") ?? [];
+              return p ? <div key={i} data-testid={`seat-${i}`}
               data-position={(i - table.you.seat + 4) % 4}
               data-drop-seat={table.phase === "day" ? p.id : undefined}
               className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""} ${gripped && legalDrop(gripped,p.id) ? "drop-ready" : ""}`}>
@@ -681,9 +687,11 @@ function App() {
               {p.alive && table.active === i && <span className="turn-seat-tag">{table.phase === "tryal" ? "Resolving Tryal" : "Active turn"}</span>}
               <small className="seat-status">{!p.alive ? "Eliminated" : p.bot ? "Demo seat" : table.active === i ? "In play" : table.turnsFinished.includes(i) ? "Turn finished" : "Seated"}</small>
               {table.phase !== "lobby" && <><small>{p.count} cards · {p.accusations} accusations</small><div className="tryal-backs">{p.tryals.map((face,j) => <span key={j} title={face || "Face-down Tryal"}>{face || "▧"}</span>)}</div></>}
-              {p.tableCards.some(c => c.kind !== "black_cat") && <ul className="table-cards" aria-label={`Cards on ${p.name}’s table`}>
-                {p.tableCards.filter(c => c.kind !== "black_cat").map(c =>
+              {(playedCards.length > 0 || stocks > 0) && <ul className="table-cards" aria-label={`Cards on ${p.name}’s table`}>
+                {playedCards.map(c =>
                   <li key={c.id} className={`table-card ${c.color}`}>{c.name}{c.color === "red" && ` · ${c.points}`}</li>)}
+                {stocks > 0 && <li className="table-card green stocks-count" data-testid="stocks-count"
+                  title={`${stocks} ${stocks === 1 ? "turn" : "turns"} to skip`}><span aria-hidden="true">Ⅱ</span> Stocks ×{stocks}</li>}
               </ul>}
               {lastPlay?.target === p.id && wasPlayedBy && <span className="seat-result">
                 {lastPlay.cardName} from {wasPlayedBy.name}
@@ -695,7 +703,7 @@ function App() {
                 <small>{selected ? "Waiting for confirmation" : "Choose a destination"}</small>
               </aside>}
               {canTarget(p) && <button className="target" aria-pressed={p.id === pickedSeat} onClick={() => chooseSeat(p.id)} disabled={pending || !online}>{dawn ? "Place by" : n?.kind === "protect" ? "Protect" : scapegoat ? (source ? "Move to" : "Move from") : "Select"} {p.name}</button>}
-            </div> : <div className="seat empty" key={i}>Empty seat</div>)}
+            </div> : <div className="seat empty" key={i}>Empty seat</div>;})}
           </div>
           {table.phase !== "lobby" && <PublicFlight room={table.code} events={table.log} online={online} viewerSeat={table.you.seat}
             drawFace={kind => <CardArt kind={kind} className="flight-art"/>} />}

@@ -39,6 +39,7 @@ CARDS = {
     "alibi": ("Alibi", -3, "Remove up to 3 accusations."),
     "witness": ("Witness", 7, "Add 7 accusations."),
     "piety": ("Piety", 0, "Blocks red cards played directly on this player."),
+    "stocks": ("Stocks", 0, "Skip the holder’s next turn. Each skipped turn uses one Stocks card."),
     "asylum": ("Asylum", 0, "Protects this player from a Night attack."),
     "curse": ("Curse", 0, "Discard one face-up Blue card from another seat."),
     "scapegoat": ("Scapegoat", 0, "Move all table cards from one other seat to another."),
@@ -62,6 +63,7 @@ class Seat:
     revealed: set[int] = field(default_factory=set)
     red_cards: list[tuple[str, str, int]] = field(default_factory=list)
     blue_cards: list[tuple[str, str]] = field(default_factory=list)
+    stocks_cards: list[tuple[str, str]] = field(default_factory=list)
     witch_aligned: bool = False
 
 
@@ -151,7 +153,7 @@ class Table:
         cards = [kind for kind, count in zip(("accusation","evidence","alibi","witness"),counts)
                  for _ in range(count)]
         if mode == "match":
-            cards.extend(("piety", "asylum", "curse", "scapegoat"))
+            cards.extend(("piety", "asylum", "curse", "scapegoat", "stocks", "stocks"))
         self.deck = [(f"deal-{i + 1}", kind) for i, kind in enumerate(cards)]
         RNG.shuffle(self.deck)
         for seat, tryals in zip(self.seats, tryal_hands, strict=True):
@@ -229,13 +231,27 @@ class Table:
 
     def advance_match_turn(self, previous: int) -> None:
         self.phase, self.played = "day", False
-        for step in range(1, len(self.seats) + 1):
+        living = [seat for seat in self.seats if seat.alive]
+        if not living:
+            raise RuleError("No players remain.")
+        # If every living seat has Stocks, allow the turn order to wrap.
+        # Each visited living seat spends exactly one card per skipped turn.
+        visits = len(self.seats) * (1 + max(len(seat.stocks_cards) for seat in living))
+        for step in range(1, visits + 1):
             which = (previous + step) % len(self.seats)
-            if self.seats[which].alive:
-                self.active = which
-                self.event(f"{self.seats[which].name} takes the next turn.", kind="turn", actor=which)
-                return
-        raise RuleError("No players remain.")
+            seat = self.seats[which]
+            if not seat.alive:
+                continue
+            if seat.stocks_cards:
+                self.discard.append(seat.stocks_cards.pop(0))
+                left = len(seat.stocks_cards)
+                remaining = f" {left} {'skip' if left == 1 else 'skips'} left." if left else " No skips left."
+                self.event(f"{seat.name} skipped a turn because of Stocks.{remaining}", kind="turn", actor=which)
+                continue
+            self.active = which
+            self.event(f"{seat.name} takes the next turn.", kind="turn", actor=which)
+            return
+        raise AssertionError("Turn scan ended with living players but no available seat")
 
     def living_count(self) -> int:
         return sum(p.alive for p in self.seats)
@@ -275,7 +291,7 @@ class Table:
         if kind == "curse":
             return [i for i in other if self.public_blues(i)]
         if kind == "scapegoat":
-            return [i for i in other if self.public_blues(i) or self.seats[i].red_cards] if len(other) > 1 else []
+            return [i for i in other if self.public_blues(i) or self.seats[i].red_cards or self.seats[i].stocks_cards] if len(other) > 1 else []
         if kind in RED:
             return [i for i in other if not self.has_blue(i, "piety")]
         return other
@@ -295,6 +311,8 @@ class Table:
         old, new = self.seats[source], self.seats[destination]
         new.blue_cards.extend(old.blue_cards)
         old.blue_cards.clear()
+        new.stocks_cards.extend(old.stocks_cards)
+        old.stocks_cards.clear()
         if self.black_cat == source:
             self.black_cat = destination
         new.red_cards.extend(old.red_cards)
@@ -321,7 +339,7 @@ class Table:
                 raise RuleError("Choose two different living seats other than your own, with cards at the source.")
             assert source is not None
             moving = [name for _, name, _ in self.seats[source].red_cards]
-            moving += [kind for _, kind in self.public_blues(source)]
+            moving += [kind for _, kind in self.public_blues(source) + self.seats[source].stocks_cards]
             self.move_table(source, target_id)
             self.discard.append(card)
             names = ", ".join(CARDS[k][0] for k in moving)
@@ -338,6 +356,12 @@ class Table:
             self.remove_blue(target_id, removed)
             self.discard.append(card)
             self.event(f"{player.name} played Curse: discarded {CARDS[removed[1]][0]} from {self.seats[target_id].name}.",
+                       kind="card", actor=actor, target=target_id, card=kind)
+        elif kind == "stocks":
+            target = self.seats[target_id]
+            target.stocks_cards.append(card)
+            left = len(target.stocks_cards)
+            self.event(f"{player.name} placed Stocks with {target.name}. {left} {'skip' if left == 1 else 'skips'} queued.",
                        kind="card", actor=actor, target=target_id, card=kind)
         elif kind in BLUE:
             if kind == "black_cat":
@@ -392,6 +416,8 @@ class Table:
             for card in list(self.public_blues(seat_id)):
                 self.remove_blue(seat_id, card)
             self.clear_red(seat)
+            self.discard.extend(seat.stocks_cards)
+            seat.stocks_cards.clear()
         seat.hand.clear()
         seat.revealed = set(range(len(seat.tryals)))
         if self.black_cat == seat_id:
@@ -789,6 +815,8 @@ class Table:
              "count": len(s.hand), "accusations": s.accusations,
              "tableCards": ([{"id": cid, "kind": kind, "name": CARDS[kind][0], "color": "blue"}
                              for cid, kind in self.public_blues(i)]
+                            + [{"id": cid, "kind": "stocks", "name": "Stocks", "color": "green"}
+                               for cid, _ in s.stocks_cards]
                             + [{"id": cid, "kind": kind, "name": CARDS[kind][0], "color": "red", "points": points}
                                for cid, kind, points in s.red_cards]) if self.mode == "match" else [],
              "tryals": [face if j in s.revealed else None for j, face in enumerate(s.tryals)]}

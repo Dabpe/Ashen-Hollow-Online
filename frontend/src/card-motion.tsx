@@ -111,7 +111,7 @@ export function PublicFlight({room, events, online, viewerSeat, drawFace}: {
   displayed.current=drawFace;
   // Public card faces are rebuilt from only their public card kind. This prebuilt palette
   // lives inside the stage (nothing about a current player’s hand is passed in).
-  const palette = ["accusation","evidence","witness","alibi","piety","asylum","curse","scapegoat","black_cat"];
+  const palette = ["accusation","evidence","witness","alibi","piety","asylum","curse","scapegoat","black_cat","stocks"];
   useEffect(() => () => animation.current?.cancel(), []);
   useEffect(() => {
     const last = cursor.current;
