@@ -1,0 +1,20 @@
+import { defineConfig } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+
+const cmd = process.env.ASHEN_PYTHON ?? "python";
+export default defineConfig({
+  testDir: "./tests",
+  fullyParallel: true,
+  workers: 2,
+  use: {
+    baseURL: "http://127.0.0.1:8011",
+    launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
+  },
+  webServer: {
+    command: `${cmd} -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8011`,
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: { ASHEN_NIGHT_MS: "2200" },
+    url: "http://127.0.0.1:8011/api/health",
+    reuseExistingServer: false,
+  },
+});
