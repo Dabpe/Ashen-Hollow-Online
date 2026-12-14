@@ -31,16 +31,17 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       expect(witch).toBeGreaterThanOrEqual(0);
       expect(guard).toBeGreaterThanOrEqual(0);
       const checkTransfer = scenario === "conspiracy";
-      const first = checkTransfer ? target : (target+1)%4;
+      const first = checkTransfer ? target : observer;
       const rows = await Promise.all(pages.map(async p =>
         (await p.locator(".tryals-own").innerText()).replace("Your Tryals: ", "").split(" · ")));
       const safeCatSlot = rows[first].indexOf("Not a Witch");
       let sawConspiracy = false;
+      let nightDrawer = -1;
       const choice=pages[witch].getByRole("button",{name:`Place by ${names[first]}`,exact:true});
       await choice.click();
       await pages[witch].getByRole("button",{name:"Lock Black Cat placement",exact:true}).click();
       await expect(pages[first].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:11000});
-      for(let j=0;j<4;j++){
+      for(let j=0;j<6;j++){
         const p=pages[(first+j)%4];
         await expect(p.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
         await p.getByRole("button",{name:"Draw 2 and end",exact:true}).click();
@@ -104,7 +105,12 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
             return;
           }
         }
+        if (await p.getByRole("heading",{name:"The village sleeps",exact:true}).isVisible()) {
+          nightDrawer = (first+j)%4;
+          break;
+        }
       }
+      expect(nightDrawer).toBeGreaterThanOrEqual(0);
       expect(sawConspiracy).toBe(true);
       expect(checkTransfer).toBe(false);
       await expect(pages[observer].getByRole("heading",{name:"The village sleeps",exact:true})).toBeVisible();
@@ -132,7 +138,7 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
           await host.screenshot({path:info.outputPath("town-victory.png"),fullPage:false});
         return;
       }
-      await pages[observer].getByRole("button",{name:"Tryal 1: Not a Witch",exact:true}).click();
+      await pages[observer].getByRole("button",{name:/^Tryal [1-5]: Not a Witch$/}).first().click();
       await pages[observer].getByRole("button",{name:"Confess with selected Tryal",exact:true}).click();
       await expect(pages[target].getByText(new RegExp(`${names[observer]} confessed`))).toHaveCount(0);
       await pages[target].getByRole("button",{name:"Stay silent",exact:true}).click();
@@ -143,7 +149,9 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       if(process.env.ASHEN_CAPTURE==="1"&&save)
         await pages[1].screenshot({path:info.outputPath("morning-result.png"),fullPage:false});
       await host.getByRole("button",{name:"Continue to Day 2",exact:true}).click();
-      await expect(pages[first].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
+      let following = (nightDrawer+1)%4;
+      if (!save && following === target) following = (following+1)%4;
+      await expect(pages[following].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
       await expect(host.getByText("Day 2 begins.",{exact:true})).toBeVisible();
     }finally{
       await Promise.all(contexts.map(c=>c.close()));

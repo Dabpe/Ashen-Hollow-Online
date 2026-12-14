@@ -97,3 +97,15 @@ button:disabled{cursor:default;opacity:.7}
 .conspiracy-options button[aria-pressed="true"]{background:#ffdb93;color:#302334}
 .window-note{margin-top:10px;font-size:.77rem;color:var(--muted)}
 .conspiracy-receipt{border-left:2px solid #cfaa68;padding:5px 8px;margin:0 0 11px;background:#402c42;color:#ffebc1;font-size:.82rem}
+
+
+/* Face-up cards belong to the table, not the private hand. */
+.table-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;list-style:none;padding:3px 0 0;margin:0}
+.table-card{border-radius:8px;padding:2px 6px;font-size:.68rem;font-weight:750;line-height:1.4}
+.table-card.blue{background:#25465b;color:#fff2d9}
+.table-card.red{background:#663642;color:#fff0dd}
+.curse-options{margin-bottom:9px}
+.curse-options button{min-height:44px}
+.curse-options button[aria-pressed="true"]{background:#ffdb93;color:#302334}
+.card-unavailable{font-weight:750!important}
+@media(max-width:760px){.seat button.target{min-height:39px}}

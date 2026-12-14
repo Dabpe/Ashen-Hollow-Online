@@ -37,7 +37,7 @@ class MatchTests(unittest.TestCase):
 
     def test_deck_contains_hidden_night_and_refill_resumes_only_one_draw(self):
         self.assertEqual(self.table.deck[0],NIGHT_CARD)
-        self.assertEqual(len(self.table.deck),8)
+        self.assertEqual(len(self.table.deck),12)
         self.enter()
         before=len(self.table.seats[self.target].hand)
         self.handoff(self.target,self.target)

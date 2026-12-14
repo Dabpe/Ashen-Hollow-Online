@@ -57,7 +57,14 @@ For the digital version, Witch target agreement and timeout treatment are applic
 - Scapegoat/Robbery cannot be arranged for direct self-benefit (printed page 11).
 - See `game_data/characters.json` for each character's sourced reference effect.
 
-## 8. Explicit unresolved rules
+## 8. Table-card playtest (v0.5)
+- Blue cards remain visible until they move, are discarded, or leave play. Piety blocks a direct Red play; it does not remove existing accusations or prevent those moved by Scapegoat. This playtest interpretation follows the Scapegoat exception in the [2nd Edition rulebook, printed pp. 10–11](https://gamers-hq.de/media/pdf/fc/7d/89/FINAL_Salem_Rulebook_-2nd_Edition.pdf#page=6). Verify the physical Piety card before claiming exact printing parity.
+- Asylum saves its current holder from the direct Night attack. It does not undo a Tryal they reveal themselves or one revealed by an accusation or the Black Cat.
+- Curse discards one chosen Blue card from another living seat. A discarded Black Cat can be drawn from the recycled pile and played on another seat. Conspiracy has no public reveal while the Cat is off the table.
+- Scapegoat transfers all face-up Red and Blue cards from one other living seat to another, never hands or Tryals. If the destination crosses seven accusations, the active player chooses its Tryal. This prototype has no persistent Green card effects yet.
+- When the table drops to two living seats, Blue cards in play leave the game. Blue cards and Scapegoat that are drawn are set aside and replaced; any unplayable Blue cards or Scapegoats already in living players’ hands are also set aside in the prototype.
+
+## 9. Explicit unresolved rules
 - Exact counts and printed texts for all Playing card types.
 - Confirmation of Piety's exact card-front effect in this physical printing.
 - Ability priority when multiple effects chain or trigger Black cards while resolving another action.

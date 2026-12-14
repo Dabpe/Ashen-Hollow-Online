@@ -39,6 +39,8 @@ class Action(StrictBody):
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
     target: Annotated[int, Field(ge=0, le=3)] | None = None
+    source: Annotated[int, Field(ge=0, le=3)] | None = None
+    table_card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
     slot: Annotated[int, Field(ge=0, le=8)] | None = None
     card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
     fill: bool = False
