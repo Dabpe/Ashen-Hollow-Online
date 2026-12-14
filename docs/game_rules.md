@@ -31,7 +31,7 @@ A Conspiracy Black card resolves immediately:
 3. The recipient privately reviews the new set. Obtaining Witch makes a player permanently aligned with Witches. Losing it does not undo Witch allegiance.
 4. Constable power changes with current possession of Constable Tryal.
 
-**Implementation alert:** If the initial Black Cat reveal causes elimination or victory, check exact resolution ordering before implementing automatic transfers.
+**Small-deck implementation:** The Black Cat holder can pick their own Tryal if they drew Conspiracy (2nd Edition clarifications). Check elimination and victory immediately after the public reveal, before opening the exchange. Use the next living seat clockwise (the left neighbor when seated facing inward), and skip eliminated seats. Each player sees their own choice and receipt, not a log of the other players’ selections. An expired choice picks a random eligible slot. The exchange counts as part of the same interrupted draw.
 
 ## 5. Night
 When Night is drawn, the game temporarily suspends normal turn flow:

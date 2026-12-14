@@ -18,6 +18,7 @@ NIGHT_MS = max(400, int(os.environ.get("ASHEN_NIGHT_MS", "24000")))
 DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "20000")))
 MATCH_SLOT_MS = max(400, int(os.environ.get("ASHEN_MATCH_SLOT_MS", "12000")))
 CONFESSION_MS = max(400, int(os.environ.get("ASHEN_CONFESSION_MS", "18000")))
+CONSPIRACY_MS = max(400, int(os.environ.get("ASHEN_CONSPIRACY_MS", "24000")))
 ROOM_AGE = 2 * 60 * 60
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_PATTERN = set(ALPHABET)
@@ -34,7 +35,7 @@ class Identity(StrictBody):
 
 
 class Action(StrictBody):
-    type: Literal["start", "dawn", "play", "reveal", "draw", "end", "pass", "night", "confess", "continue"]
+    type: Literal["start", "dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
     target: Annotated[int, Field(ge=0, le=3)] | None = None
@@ -128,6 +129,9 @@ async def phase_clock(room: Room) -> None:
         elif table.phase == "night":
             table.finish_night()
             room.publish()
+        elif table.phase in ("conspiracy_reveal", "conspiracy_pass"):
+            table.tick_conspiracy(now_ms(), MATCH_SLOT_MS, CONSPIRACY_MS)
+            room.publish()
         elif table.phase == "confession":
             table.resolve_match_night()
             room.publish()
@@ -171,13 +175,17 @@ async def act(code: str, action: Action, authorization: TokenHeader = None):
     seat = auth(room, authorization)
     before = room.table.phase
     try:
-        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS, MATCH_SLOT_MS)
+        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS, MATCH_SLOT_MS, CONSPIRACY_MS)
     except RuleError as exc:
         raise HTTPException(409, str(exc)) from exc
     after = room.table.phase
     if before != after and room.table.deadline() is not None and (room.phase_task is None or room.phase_task.done()):
         room.phase_task = asyncio.create_task(phase_clock(room))
-    room.publish(None if public else seat)
+    if public:
+        room.publish()
+    else:
+        for viewer in room.table.private_audience(seat, action.type):
+            room.publish(viewer)
     return room.packet(seat)
 
 

@@ -5,9 +5,11 @@ from pathlib import Path
 from secrets import SystemRandom
 from typing import Literal
 
-Phase = Literal["lobby", "dawn", "day", "tryal", "night", "confession", "morning", "complete", "match_over"]
+Phase = Literal["lobby", "dawn", "day", "tryal", "conspiracy_reveal", "conspiracy_pass",
+                "night", "confession", "morning", "complete", "match_over"]
 Mode = Literal["opening", "scripted", "match"]
 NIGHT_CARD = ("special-night", "night")
+CONSPIRACY_CARD = ("special-conspiracy", "conspiracy")
 RNG = SystemRandom()
 TRYAL_DATA = Path(__file__).resolve().parents[2] / "game_data" / "tryals.json"
 FOUR_PLAYER_DEAL = next(row for row in json.loads(TRYAL_DATA.read_text(encoding="utf-8"))["distribution"]
@@ -69,6 +71,8 @@ class Table:
     secret_deadline_ms: int | None = None
     confessions: dict[int, int | None] = field(default_factory=dict)
     winner: dict | None = None
+    conspiracy_picks: dict[int, int] = field(default_factory=dict)
+    conspiracy_received: dict[int, str] = field(default_factory=dict)
     accepted: dict[tuple[int, str], None] = field(default_factory=dict)
 
     def event(self, text: str) -> None:
@@ -126,6 +130,8 @@ class Table:
             seat.witch_aligned = "Witch" in seat.tryals
             seat.hand = [self.deck.pop() for _ in range(3)]
         if mode == "match":
+            self.deck.append(CONSPIRACY_CARD)
+            RNG.shuffle(self.deck)
             self.deck.insert(0, NIGHT_CARD)
         self.mode, self.phase, self.deadline_ms = mode, "dawn", deadline_ms
         self.event("First Dawn. Keep your Tryals private. The Black Cat will be revealed when the lantern lights.")
@@ -180,10 +186,15 @@ class Table:
             return "protect"
         return None
 
+    def private_audience(self, seat_id: int, verb: str) -> set[int]:
+        if verb == "night" and self.mode == "match" and self.match_night_role(seat_id) == "choose":
+            return {i for i in range(len(self.seats)) if self.match_night_role(i) == "choose"}
+        return {seat_id}
+
     def deadline(self) -> int | None:
         if self.phase == "night" and self.mode == "match":
             return self.secret_deadline_ms
-        if self.phase in ("dawn", "night", "confession"):
+        if self.phase in ("dawn", "night", "confession", "conspiracy_reveal", "conspiracy_pass"):
             return self.deadline_ms
         return None
 
@@ -242,6 +253,9 @@ class Table:
         seat.revealed = set(range(len(seat.tryals)))
         if self.black_cat == seat_id:
             self.black_cat = None
+        elif self.mode == "match" and self.black_cat is not None and sum(p.alive for p in self.seats) <= 2:
+            self.black_cat = None
+            self.event("Only two players remain. The Black Cat leaves the table.")
 
     def check_winner(self) -> bool:
         if self.mode != "match":
@@ -258,26 +272,111 @@ class Table:
         self.event(f"{winner['title']}. {winner['reason']}")
         return True
 
-    def take_match_draw(self, seat_id: int, now_ms: int, slot_ms: int) -> None:
+    def hidden_slots(self, seat_id: int) -> list[int]:
+        seat = self.seats[seat_id]
+        return [i for i in range(len(seat.tryals)) if i not in seat.revealed]
+
+    def left_neighbor(self, seat_id: int) -> int | None:
+        # The next clockwise seat is on your left when seated facing inward.
+        for step in range(1, len(self.seats)):
+            candidate = (seat_id + step) % len(self.seats)
+            if self.seats[candidate].alive:
+                return candidate
+        return None
+
+    def begin_conspiracy_pass(self, now_ms: int, conspiracy_ms: int) -> None:
+        self.phase, self.deadline_ms = "conspiracy_pass", now_ms + conspiracy_ms
+        self.event("Choose one face-down Tryal from the next living seat on your left. Picks are private.")
+
+    def resolve_cat_reveal(self, slot: int, now_ms: int, conspiracy_ms: int) -> None:
+        assert self.black_cat is not None and self.interrupted_seat is not None
+        target_id = self.black_cat
+        target = self.seats[target_id]
+        face = target.tryals[slot]
+        target.revealed.add(slot)
+        drawer = self.seats[self.interrupted_seat]
+        self.event(f"{drawer.name} revealed {target.name}’s Tryal {slot + 1} through the Black Cat: {face}.")
+        # This reveal is not an accusation threshold: red cards stay unless the player is out.
+        if face == "Witch" or len(target.revealed) == len(target.tryals):
+            self.eliminate(target_id)
+            self.event(f"{target.name} is out. Their remaining Tryals are revealed.")
+            if self.check_winner():
+                return
+        self.begin_conspiracy_pass(now_ms, conspiracy_ms)
+
+    def finish_conspiracy(self, now_ms: int, slot_ms: int, conspiracy_ms: int) -> None:
+        assert self.interrupted_seat is not None
+        # Freeze both the outgoing card faces and their old positions before writing any.
+        outgoing_slots: dict[int, int] = {}
+        incoming: dict[int, str] = {}
+        for recipient, player in enumerate(self.seats):
+            if not player.alive or (neighbor := self.left_neighbor(recipient)) is None:
+                continue
+            slot = self.conspiracy_picks.get(recipient)
+            if slot is None:
+                slot = RNG.choice(self.hidden_slots(neighbor))
+            outgoing_slots[neighbor] = slot
+            incoming[recipient] = self.seats[neighbor].tryals[slot]
+        for recipient, face in incoming.items():
+            player = self.seats[recipient]
+            # Replace a hidden position so public rows don't disclose which slot was taken.
+            player.tryals[outgoing_slots[recipient]] = face
+            player.witch_aligned |= face == "Witch"
+        self.conspiracy_received = incoming
+        self.conspiracy_picks.clear()
+        self.deadline_ms = None
+        self.event("The Tryals have changed hands. Check your own cards in private.")
+        if self.check_winner():
+            return
+        self.continue_match_draw(now_ms, slot_ms, conspiracy_ms)
+
+    def tick_conspiracy(self, now_ms: int, slot_ms: int, conspiracy_ms: int) -> None:
+        if self.phase == "conspiracy_reveal":
+            assert self.black_cat is not None
+            self.resolve_cat_reveal(RNG.choice(self.hidden_slots(self.black_cat)), now_ms, conspiracy_ms)
+        elif self.phase == "conspiracy_pass":
+            self.finish_conspiracy(now_ms, slot_ms, conspiracy_ms)
+
+    def take_match_draw(self, seat_id: int, now_ms: int, slot_ms: int, conspiracy_ms: int) -> None:
         self.refill()
         if not self.deck:
             raise RuleError("No cards to draw. Play a card if you can.")
-        player = self.seats[seat_id]
-        for remaining in (1, 0):
-            if not self.deck:
-                break
+        self.interrupted_seat, self.pending_draws = seat_id, 2
+        self.continue_match_draw(now_ms, slot_ms, conspiracy_ms)
+
+    def continue_match_draw(self, now_ms: int, slot_ms: int, conspiracy_ms: int) -> None:
+        assert self.interrupted_seat is not None
+        player = self.seats[self.interrupted_seat]
+        if self.pending_draws and not player.alive:
+            self.event(f"{player.name} is out, so their interrupted draw is skipped.")
+        resumed = self.pending_draws == 1
+        while player.alive and self.pending_draws and self.deck:
             card = self.deck.pop()
-            if card[1] == "night":
-                self.interrupted_seat, self.pending_draws = seat_id, remaining
+            self.pending_draws -= 1
+            if card == NIGHT_CARD:
                 self.attack, self.protection, self.outcome = None, None, None
                 self.confessions.clear()
                 self.phase, self.secret_step = "night", "witch"
                 self.secret_deadline_ms, self.deadline_ms = now_ms + slot_ms, now_ms + 2 * slot_ms
                 self.event(f"{player.name} drew Night. Their turn is paused.")
                 return
+            if card == CONSPIRACY_CARD:
+                self.discard.append(card)
+                self.conspiracy_picks.clear()
+                self.conspiracy_received.clear()
+                self.event(f"{player.name} drew Conspiracy. Their turn is paused.")
+                if self.black_cat is not None:
+                    self.phase, self.deadline_ms = "conspiracy_reveal", now_ms + conspiracy_ms
+                else:
+                    self.begin_conspiracy_pass(now_ms, conspiracy_ms)
+                return
             player.hand.append(card)
-            self.event(f"{player.name} drew a card.")
-        self.finish_day_turn()
+            self.event(f"{player.name} finished the interrupted draw." if resumed else f"{player.name} drew a card.")
+        if player.alive and self.pending_draws:
+            self.event("No ordinary cards were available to finish the interrupted draw.")
+        previous = self.interrupted_seat
+        self.interrupted_seat, self.pending_draws = None, 0
+        self.advance_match_turn(previous)
 
     def tick_match_secret(self, confession_ms: int) -> set[int] | None:
         """Return private recipients, or None for a public transition."""
@@ -329,24 +428,12 @@ class Table:
         self.event(text)
         self.check_winner()
 
-    def resume_match(self) -> None:
-        assert self.interrupted_seat is not None
-        interrupted = self.interrupted_seat
-        player = self.seats[interrupted]
+    def resume_match(self, now_ms: int, slot_ms: int, conspiracy_ms: int) -> None:
         self.day_number += 1
         self.refill()
-        if self.pending_draws and player.alive:
-            if self.deck and self.deck[-1] != NIGHT_CARD:
-                player.hand.append(self.deck.pop())
-                self.event(f"{player.name} finished the interrupted draw.")
-            else:
-                self.event("No ordinary cards were available to finish the interrupted draw.")
-        elif self.pending_draws:
-            self.event(f"{player.name} is out, so their interrupted draw is skipped.")
         self.event(f"Day {self.day_number} begins.")
-        self.interrupted_seat, self.pending_draws = None, 0
         self.turns_finished.clear()
-        self.advance_match_turn(interrupted)
+        self.continue_match_draw(now_ms, slot_ms, conspiracy_ms)
 
     def begin_night(self, deadline_ms: int) -> None:
         self.phase, self.active = "night", None
@@ -377,7 +464,7 @@ class Table:
         self.event(self.outcome["text"])
 
     def apply(self, seat_id: int, action, now_ms: int, night_ms: int, dawn_ms: int = 20000,
-              match_slot_ms: int = 12000) -> bool:
+              match_slot_ms: int = 12000, conspiracy_ms: int = 24000) -> bool:
         """Return True only for a public update. A private choice changes no public revision."""
         key = (seat_id, action.id)
         if key in self.accepted:
@@ -439,7 +526,7 @@ class Table:
             if action.type == "end" and not self.played:
                 raise RuleError("Play at least one card or choose Draw 2.")
             if action.type == "draw" and self.mode == "match":
-                self.take_match_draw(seat_id, now_ms, match_slot_ms)
+                self.take_match_draw(seat_id, now_ms, match_slot_ms, conspiracy_ms)
             elif self.mode == "match":
                 self.finish_day_turn()
             else:
@@ -458,6 +545,21 @@ class Table:
                 raise RuleError("A play or a draw is still available.")
             self.event(f"{who.name} passed because no cards were available.")
             self.finish_day_turn()
+        elif action.type == "conspiracy_reveal" and self.phase == "conspiracy_reveal" and seat_id == self.interrupted_seat:
+            assert self.black_cat is not None
+            if action.target != self.black_cat or action.slot not in self.hidden_slots(self.black_cat):
+                raise RuleError("Choose a face-down Tryal belonging to the Black Cat holder.")
+            assert action.slot is not None
+            self.resolve_cat_reveal(action.slot, now_ms, conspiracy_ms)
+        elif action.type == "conspiracy_take" and self.phase == "conspiracy_pass":
+            neighbor = self.left_neighbor(seat_id)
+            if seat_id in self.conspiracy_picks:
+                raise RuleError("Your Tryal choice is already locked.")
+            if neighbor is None or action.target != neighbor or action.slot not in self.hidden_slots(neighbor):
+                raise RuleError("Choose a face-down Tryal from the next living seat on your left.")
+            assert action.slot is not None
+            self.conspiracy_picks[seat_id] = action.slot
+            public = False
         elif action.type == "night" and self.phase == "night" and self.mode == "match":
             role = self.match_night_role(seat_id)
             target = action.target
@@ -489,7 +591,7 @@ class Table:
             public = False
         elif action.type == "continue" and self.phase == "morning" and seat_id == 0:
             if self.mode == "match":
-                self.resume_match()
+                self.resume_match(now_ms, match_slot_ms, conspiracy_ms)
             else:
                 self.phase = "complete"
                 self.event("Day 2. The prototype round is complete.")
@@ -499,7 +601,8 @@ class Table:
             self.accepted.pop(next(iter(self.accepted)))
         self.accepted[key] = None
         if not public:
-            self.touch_private(seat_id)
+            for viewer in self.private_audience(seat_id, action.type):
+                self.touch_private(viewer)
         return public
 
     def snapshot(self, seat_id: int) -> dict:
@@ -527,6 +630,12 @@ class Table:
         if self.phase == "confession" and own.alive:
             confession = {"locked": seat_id in self.confessions, "slot": self.confessions.get(seat_id),
                           "slots": [i for i in range(len(own.tryals)) if i not in own.revealed]}
+        conspiracy = None
+        if self.phase == "conspiracy_reveal" and seat_id == self.interrupted_seat and self.black_cat is not None:
+            conspiracy = {"target": self.black_cat, "slots": self.hidden_slots(self.black_cat), "selected": None}
+        elif self.phase == "conspiracy_pass" and own.alive and (neighbor := self.left_neighbor(seat_id)) is not None:
+            conspiracy = {"target": neighbor, "slots": self.hidden_slots(neighbor),
+                          "selected": self.conspiracy_picks.get(seat_id)}
         seats = [
             {"id": i, "name": s.name, "bot": s.bot, "alive": s.alive,
              "count": len(s.hand), "accusations": s.accusations,
@@ -544,7 +653,7 @@ class Table:
             "you": {
                 "seat": seat_id, "host": seat_id == 0,
                 "role": self.role_for(seat_id) if self.phase != "lobby" and own.alive else None,
-                "tryals": own.tryals if own.alive else [],
+                "tryals": own.tryals[:] if own.alive else [],
                 "hand": [{"id": cid, "name": CARDS[k][0], "effect": CARDS[k][1], "detail": CARDS[k][2]}
                          for cid, k in own.hand],
                 "canDraw": self.phase == "day" and seat_id == active and not self.played
@@ -557,6 +666,8 @@ class Table:
                 "night": night,
                 "dawn": dawn,
                 "confession": confession,
+                "conspiracy": conspiracy,
+                "conspiracyReceived": self.conspiracy_received.get(seat_id) if own.alive else None,
                 "viewRevision": self.private_revisions.get(seat_id, 0),
             },
         }
