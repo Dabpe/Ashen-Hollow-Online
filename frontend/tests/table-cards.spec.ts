@@ -3,8 +3,13 @@ import {expect, test, devices, type Page} from "@playwright/test";
 const button = (page: Page, name: string | RegExp) => page.getByRole("button",{name,exact:true});
 const title = (page: Page, name: string) => page.getByRole("heading",{name,exact:true});
 
-async function play(page: Page, card: RegExp, target: string) {
-  await button(page,card).click();
+async function inspectForPlay(page: Page, card: string, choose = "Choose a target") {
+  await button(page,`Inspect ${card}`).click();
+  await page.getByRole("dialog",{name:card,exact:true}).getByRole("button",{name:choose,exact:true}).click();
+}
+
+async function play(page: Page, card: string, target: string) {
+  await inspectForPlay(page,card);
   await button(page,`Select ${target}`).click();
   await button(page,"Confirm play").click();
 }
@@ -35,18 +40,18 @@ test("four-seat table cards: protections, move Cat, remove Cat, Night and second
     await button(rowan,"Lock Black Cat placement").click();
     await expect(title(fern,"Your turn")).toBeVisible({timeout:9000});
 
-    await play(fern,/^Asylum /,"Alder");
-    await play(fern,/^Piety /,"Alder");
+    await play(fern,"Asylum","Alder");
+    await play(fern,"Piety","Alder");
     await expect(publicSeat(bramble,0).getByText("Asylum",{exact:true})).toBeVisible();
     await expect(publicSeat(bramble,0).getByText("Piety",{exact:true})).toBeVisible();
     await handoff(fern,"End turn");
 
     await expect(title(rowan,"Your turn")).toBeVisible();
-    await button(rowan,/^Accusation /).click();
+    await inspectForPlay(rowan,"Accusation");
     await expect(button(rowan,"Select Alder")).toHaveCount(0);
     await expect(button(rowan,"Select Fern")).toBeVisible();
     await button(rowan,"Cancel preview").click();
-    await button(rowan,/^Scapegoat /).click();
+    await inspectForPlay(rowan,"Scapegoat","Choose a source");
     await expect(button(rowan,"Move from Rowan")).toHaveCount(0);
     await button(rowan,"Move from Fern").click();
     await expect(button(rowan,"Move to Fern")).toHaveCount(0);
@@ -71,7 +76,7 @@ test("four-seat table cards: protections, move Cat, remove Cat, Night and second
       await button(page,"Lock my Tryal pick").click();
     }));
     await expect(title(alder,"Your turn")).toBeVisible({timeout:11000});
-    await button(alder,/^Curse /).click();
+    await inspectForPlay(alder,"Curse");
     await button(alder,"Select Bramble").click();
     await expect(button(alder,"Confirm play")).toBeDisabled();
     await button(alder,"Discard Black Cat").click();

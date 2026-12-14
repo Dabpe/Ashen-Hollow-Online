@@ -21,9 +21,38 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await page.getByRole("button", {name:"Start prototype"}).click();
       await expect(page.getByRole("heading", {name:"Your turn"})).toBeVisible();
       await expect(phone.getByRole("heading", {name:"Moss’s turn"})).toBeVisible();
-      await expect(phone.getByRole("button", {name:/^Accusation/})).toHaveCount(0);
-      await page.getByRole("button", {name:/^Evidence/}).click();
+      const actions: string[] = [];
+      page.on("request", req => { if (req.url().endsWith("/actions")) actions.push(req.url()); });
+      phone.on("request", req => { if (req.url().endsWith("/actions")) actions.push(req.url()); });
+      const phoneCard = phone.getByRole("button", {name:/^Inspect /}).first();
+      await phoneCard.tap();
+      const phonePreview = phone.getByRole("dialog");
+      await expect(phonePreview).toBeVisible();
+      await expect(phonePreview.getByText("You can read your cards while waiting for your turn.")).toBeVisible();
+      await expect(phonePreview.getByRole("button", {name:"Choose a target"})).toBeDisabled();
+      if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1")
+        await phone.screenshot({path: testInfo.outputPath("phone-card-inspector.png")});
+      await phonePreview.getByRole("button", {name:"Close card"}).tap();
+
+      const evidence = page.getByRole("button", {name:"Inspect Evidence",exact:true});
+      await evidence.focus();
+      await evidence.press("Enter");
+      const preview = page.getByRole("dialog", {name:"Evidence",exact:true});
+      await expect(preview.getByText("Add 3 accusations.")).toBeVisible();
+      await expect(preview.getByRole("button", {name:"Close card"})).toBeFocused();
+      await expect(phone.getByRole("dialog")).toHaveCount(0);
+      await expect(phone.getByText("Add 3 accusations.",{exact:true})).toHaveCount(0);
+      if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1")
+        await page.screenshot({path: testInfo.outputPath("desktop-card-inspector.png")});
+      await page.keyboard.press("Escape");
+      await expect(preview).toHaveCount(0);
+      await expect(evidence).toBeFocused();
+      await expect(page.getByRole("button", {name:"Select Fern"})).toHaveCount(0);
+      expect(actions).toHaveLength(0);
+      await evidence.click();
+      await preview.getByRole("button", {name:"Choose a target"}).click();
       await page.getByRole("button", {name:"Select Fern"}).click();
+      expect(actions).toHaveLength(0);
       await expect(phone.getByText(/Preview:/)).toHaveCount(0);
       await page.getByRole("button", {name:"Confirm play"}).click();
       await expect(actionLog.getByText(/Moss played Evidence on Fern: 4 → 7/)).toBeVisible();
