@@ -21,6 +21,17 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await page.getByRole("button", {name:"Start prototype"}).click();
       await expect(page.getByRole("heading", {name:"Your turn"})).toBeVisible();
       await expect(phone.getByRole("heading", {name:"Moss’s turn"})).toBeVisible();
+      const shell = (viewer: typeof page) => viewer.locator(".art-draft");
+      await expect(shell(page)).toHaveClass(/(?:^| )at-day(?: |$)/);
+      const scene = page.locator(".stage-landscape");
+      await expect(scene).toHaveCSS("background-image", /lantern-village\.webp/);
+      const warm = await scene.evaluate(el => getComputedStyle(el).filter);
+      for (const art of ["evidence", "accusation", "alibi"]) {
+        await expect(page.locator(`.hand-cards .relic-illustration[data-art="${art}"]`))
+          .toHaveCSS("background-image", /woodland-relics\.webp/);
+      }
+      if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1")
+        await page.screenshot({path: testInfo.outputPath("s11-table-desktop.png"),fullPage:true,animations:"disabled"});
       await expect(phone.getByTestId("turn-owner")).toHaveText("Moss is taking the turn");
       await expect(page.getByTestId("turn-owner")).toHaveText("You’re taking the turn");
       await expect(phone.getByTestId("seat-0").getByText("Active turn",{exact:true})).toBeVisible();
@@ -34,10 +45,11 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await phoneCard.tap();
       const phonePreview = phone.getByRole("dialog");
       await expect(phonePreview).toBeVisible();
+      await expect(phonePreview.locator(".relic-illustration")).toHaveCSS("background-image", /woodland-relics\.webp/);
       await expect(phonePreview.getByText("You can read your cards while waiting for your turn.")).toBeVisible();
       await expect(phonePreview.getByRole("button", {name:"Choose a target"})).toBeDisabled();
       if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1")
-        await phone.screenshot({path: testInfo.outputPath("phone-card-inspector.png")});
+        await phone.screenshot({path: testInfo.outputPath("s11-card-phone.png"),animations:"disabled"});
       await phonePreview.getByRole("button", {name:"Close card"}).tap();
 
       const evidence = page.getByRole("button", {name:"Inspect Evidence",exact:true});
@@ -92,11 +104,18 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await page.getByRole("button",{name:"End turn",exact:true}).click();
       await expect(phone.getByText("Waiting for morning. Keep watching the table.")).toBeVisible();
       await expect(phone.getByTestId("turn-owner")).toHaveText("Night choices are private");
+      await expect(shell(phone)).toHaveClass(/(?:^| )at-night(?: |$)/);
+      expect(await phone.locator(".stage-landscape").evaluate(el => getComputedStyle(el).filter)).not.toEqual(warm);
+      if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1") {
+        await page.evaluate(() => window.scrollTo(0,0));
+        await page.screenshot({path: testInfo.outputPath("s11-night-desktop.png"),animations:"disabled"});
+      }
       const report = (viewer: typeof page)=>viewer.getByRole("status",{name:"Dawn report"});
       await expect(report(phone)).toHaveCount(0);
       const verdict = outcome === "guard_save" ? "Fern survived" : "Fern was eliminated";
       await expect(report(phone).getByRole("heading",{name:verdict,exact:true})).toBeVisible();
       await expect(report(page).getByRole("heading",{name:verdict,exact:true})).toBeVisible();
+      await expect(shell(phone)).toHaveClass(/(?:^| )at-dawn(?: |$)/);
       await expect(report(phone)).not.toContainText(/Rowan|Bramble/);
       if(process.env.ASHEN_CAPTURE === "1" && outcome === "guard_save")
         await phone.screenshot({path:testInfo.outputPath("sprint9-phone-dawn.png"),fullPage:true});

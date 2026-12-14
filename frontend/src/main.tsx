@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import "./art-pass.css";
 
 type Phase = "lobby" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
@@ -49,6 +50,12 @@ function Art({id, className = ""}: {id: string; className?: string}) {
     <use href={`/woodland.svg#${id}`} />
   </svg>;
 }
+const illustratedCards = new Set(["evidence", "accusation", "alibi"]);
+function CardArt({kind, className}: {kind: string; className: string}) {
+  return illustratedCards.has(kind)
+    ? <span className={`relic-illustration ${className}`} data-art={kind} aria-hidden="true" />
+    : <Art id={kind === "black_cat" ? "cat" : kind} className={className} />;
+}
 const cardGuide: Record<string, {tone: string; label: string; target: string}> = {
   accusation: {tone:"red", label:"Red · Accusation", target:"Choose another living player. Piety blocks direct Red cards."},
   evidence: {tone:"red", label:"Red · Accusation", target:"Choose another living player. Piety blocks direct Red cards."},
@@ -85,7 +92,7 @@ function CardInspector({card, ready, blocked, count, onClose, onChoose}: {
       </div>
       <article className={`inspect-face card-tone-${details.tone}`}>
         <p className="inspect-kind">{details.label}</p>
-        <div className="inspect-art-field"><Art id={card.kind === "black_cat" ? "cat" : card.kind} className="inspect-art" /></div>
+        <div className="inspect-art-field"><CardArt kind={card.kind} className="inspect-art" /></div>
         <h2 id="card-inspector-title">{card.name}</h2>
         <p id="card-inspector-effect">{card.detail}</p>
       </article>
@@ -397,8 +404,10 @@ function App() {
   }
 
   const frame = (content: React.ReactNode, theme = "") => (
-    <div className={`shell ${theme}`}>
-      <header className="brand"><span aria-hidden="true">✦</span><div>Ashen Hollow<small>FRIENDS PLAYTEST · v0.6</small></div>
+    <div className={`shell art-draft ${theme}`}>
+      <header className="brand"><span className="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 48" fill="none"><path d="M20 3v7m-5 0a5 5 0 0 1 10 0M12 14h16l5 8H7l5-8Zm-2 8 4 17h12l4-17M12 39h16v5H12z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/><path d="M20 25c-1 4-4 5-4 8a4 4 0 0 0 8 0c0-2-2-4-4-8Z" fill="currentColor"/></svg>
+      </span><div>Ashen Hollow<small>FRIENDS PLAYTEST · ART DRAFT</small></div>
         {table && <span className="room-label">Room <b>{table.code}</b></span>}
       </header>
       <main>{content}</main>
@@ -519,7 +528,9 @@ function App() {
     table.phase === "complete" ? (table.mode === "opening" ? "First Day complete" : "Prototype round complete") :
     table.you.seat === table.active ? "Your turn" : `${active?.name || "Another player"}’s turn`;
   return frame(<>
-    <div className="status"><div><div className="overline">{table.phase === "day" ? `Day ${table.day}` : table.mode === "scripted" && table.phase === "complete" ? "Day 2" : friendlyPhase[table.phase]}</div><h1>{heading}</h1></div>
+    <div className="status art-stage">
+      <div className="stage-landscape" aria-hidden="true" />
+      <div className="stage-title"><div className="overline">{table.phase === "day" ? `Day ${table.day}` : table.mode === "scripted" && table.phase === "complete" ? "Day 2" : friendlyPhase[table.phase]}</div><h1>{heading}</h1></div>
       <div className="status-right"><span className={online ? "connection live" : "connection"}>{online ? "Connected" : "Reconnecting…"}</span>
       {(isDawn || isNight || catReveal || cardPass || table.phase === "confession") && <span className="timer" aria-label={isDawn ? "Seconds until the Black Cat reveal" : isNight ? "Seconds until confession" : catReveal || cardPass ? "Seconds left to choose a Tryal" : "Seconds until the Night result"}>{seconds}s</span>}</div>
     </div>
@@ -679,7 +690,7 @@ function App() {
                 return <button key={c.id} className={`card card-tone-${guideFor(c).tone}${ready ? " is-playable" : ""}`}
                   type="button" aria-label={`Inspect ${c.name}`} aria-haspopup="dialog"
                   data-chosen={pickedCard === c.id} onClick={() => setInspectedCard(c.id)}>
-                  <Art id={c.kind === "black_cat" ? "cat" : c.kind} className="card-art" />
+                  <CardArt kind={c.kind} className="card-art" />
                   <strong>{c.name}</strong>
                   <small>{pickedCard === c.id ? "Chosen" : ready ? "Playable" : "Inspect"}</small>
                 </button>;
@@ -709,6 +720,6 @@ function App() {
     </div>
     {inspecting && <CardInspector key={inspecting.id} card={inspecting} ready={blocked === null} blocked={blocked}
       count={inspecting.targets.length} onClose={() => setInspectedCard(null)} onChoose={() => beginCardChoice(inspecting)} />}
-  </>,isDawn || isNight ? "at-night" : "");
+  </>,dawnReport ? "at-dawn" : isDawn || isNight || table.phase === "confession" ? "at-night" : "at-day");
 }
 createRoot(document.getElementById("root")!).render(<App/>);
