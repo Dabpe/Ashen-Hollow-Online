@@ -2,23 +2,26 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-type Phase = "lobby" | "dawn" | "day" | "tryal" | "night" | "morning" | "complete";
-type Mode = "opening" | "scripted";
+type Phase = "lobby" | "dawn" | "day" | "tryal" | "night" | "confession" | "morning" | "complete" | "match_over";
+type Mode = "match" | "opening" | "scripted";
 type SeatKey = { code: string; token: string };
 type Card = { id: string; name: string; effect: number; detail: string };
 type Player = { id: number; name: string; bot: boolean; alive: boolean; count: number; accusations: number; tryals: (string | null)[] };
 type Snapshot = {
   code: string; phase: Phase; revision: number; active: number | null;
-  mode: Mode | null; blackCat: number | null; turnsFinished: number[];
+  mode: Mode | null; blackCat: number | null; turnsFinished: number[]; day: number; deckCount: number;
+  winner: {team: "town" | "witches"; title: string; reason: string} | null;
+  finalSides: {id: number; team: "town" | "witches"}[] | null;
   players: Player[]; log: {id: number; text: string}[];
   tryalTarget: number | null; deadlineMs: number | null;
   outcome: {kind: "saved" | "eliminated" | "quiet"; target: number | null; text: string} | null;
   you: {seat: number; host: boolean; role: string | null; hand: Card[]; tryals: string[];
-    canDraw: boolean; canEnd: boolean; canPlay: boolean; canReveal: boolean;
-    night: {kind: "choose" | "protect"; selected: number | null; locked: boolean; targets: number[]} | null;
-    dawn: {selected: number | null; locked: boolean} | null};
+    canDraw: boolean; canEnd: boolean; canPlay: boolean; canReveal: boolean; canPass: boolean;
+    night: {kind: "choose" | "protect"; selected: number | null; locked: boolean; targets: number[]; privateDeadlineMs?: number} | null;
+    dawn: {selected: number | null; locked: boolean} | null;
+    confession: {locked: boolean; slot: number | null; slots: number[]} | null; viewRevision: number};
 };
-type Action = { type: "start" | "dawn" | "play" | "reveal" | "draw" | "end" | "night" | "continue";
+type Action = { type: "start" | "dawn" | "play" | "reveal" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
   target?: number; card_id?: string; slot?: number; fill?: boolean; preset?: string; mode?: Mode };
 const storageKey = "ashen-first-playable-seat";
 const portraits = ["hedgehog", "hare", "fox", "owl"];
@@ -27,7 +30,7 @@ function Art({id, className = ""}: {id: string; className?: string}) {
     <use href={`/woodland.svg#${id}`} />
   </svg>;
 }
-const friendlyPhase: Record<Phase, string> = {lobby: "The lobby", dawn: "First Dawn", day: "Day 1", tryal: "Tryal", night: "Night", morning: "Morning", complete: "Playtest complete"};
+const friendlyPhase: Record<Phase, string> = {lobby: "The lobby", dawn: "First Dawn", day: "Day 1", tryal: "Tryal", night: "Night", confession: "Before the bell", morning: "Morning", complete: "Playtest complete", match_over: "Match over"};
 
 class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -66,7 +69,7 @@ function App() {
   const [pending, setPending] = useState(false);
   const locked = useRef(false);
   const [online, setOnline] = useState(false);
-  const [mode, setMode] = useState<Mode>("opening");
+  const [mode, setMode] = useState<Mode>("match");
   const [fill, setFill] = useState(true);
   const [preset, setPreset] = useState("guard_save");
   const [pickedCard, setPickedCard] = useState<string | null>(null);
@@ -79,10 +82,7 @@ function App() {
     setTable(old => {
       if (old?.code !== next.code || !old) return next;
       if (old.revision > next.revision) return old;
-      if (old.revision === next.revision && (
-        (old.you.night?.locked && !next.you.night?.locked) ||
-        (old.you.dawn?.locked && !next.you.dawn?.locked)
-      )) return old;
+      if (old.revision === next.revision && old.you.viewRevision > next.you.viewRevision) return old;
       return next;
     });
   }
@@ -176,11 +176,11 @@ function App() {
 
   const frame = (content: React.ReactNode, theme = "") => (
     <div className={`shell ${theme}`}>
-      <header className="brand"><span aria-hidden="true">✦</span><div>Ashen Hollow<small>OPENING PLAYTEST · v0.2</small></div>
+      <header className="brand"><span aria-hidden="true">✦</span><div>Ashen Hollow<small>SMALL-DECK MATCH · v0.3</small></div>
         {table && <span className="room-label">Room <b>{table.code}</b></span>}
       </header>
       <main>{content}</main>
-      <footer>Friends-only prototype • {table?.mode === "scripted" ? "Scripted Day-to-Night round" : "Four-seat opening playtest"}</footer>
+      <footer>Friends-only prototype • {table?.mode === "scripted" ? "Scripted Day-to-Night round" : table?.mode === "opening" ? "Four-seat opening playtest" : "Four-seat small-deck match"}</footer>
     </div>
   );
   if (seat && !table) return frame(<section className="hero panel" aria-live="polite"><h1>Finding your seat…</h1>
@@ -207,29 +207,33 @@ function App() {
   const tryal = table.players.find(p => p.id === table.tryalTarget);
   const n = table.you.night;
   const dawn = table.you.dawn;
+  const confession = table.you.confession;
   const isDawn = table.phase === "dawn";
   const isNight = table.phase === "night";
   const seconds = Math.max(0, Math.ceil(((table.deadlineMs || now) - now) / 1000));
+  const privateSeconds = n?.privateDeadlineMs ? Math.max(0, Math.ceil((n.privateDeadlineMs - now) / 1000)) : seconds;
   const seatsVisible = Array.from({length: 4}, (_, i) => table.players[i]);
   const canTarget = (p: Player) => p.alive && ((!!card && table.you.canPlay && p.id !== table.you.seat) ||
     (!!n && !n.locked && n.targets.includes(p.id)) || (!!dawn && !dawn.locked));
   const heading = table.phase === "lobby" ? "Gather your friends" :
     isDawn ? "The lanterns are low" :
     isNight ? "The village sleeps" :
+    table.phase === "confession" ? "Confess or stay silent?" :
+    table.phase === "match_over" ? (table.winner?.title || "Match over") :
     table.phase === "tryal" ? "Reveal a Tryal" :
     table.phase === "morning" ? "The bell rings" :
     table.phase === "complete" ? (table.mode === "opening" ? "First Day complete" : "Prototype round complete") :
     table.you.seat === table.active ? "Your turn" : `${active?.name || "Another player"}’s turn`;
   return frame(<>
-    <div className="status"><div><div className="overline">{table.mode === "scripted" && table.phase === "complete" ? "Day 2" : friendlyPhase[table.phase]}</div><h1>{heading}</h1></div>
+    <div className="status"><div><div className="overline">{table.phase === "day" ? `Day ${table.day}` : table.mode === "scripted" && table.phase === "complete" ? "Day 2" : friendlyPhase[table.phase]}</div><h1>{heading}</h1></div>
       <div className="status-right"><span className={online ? "connection live" : "connection"}>{online ? "Connected" : "Reconnecting…"}</span>
-      {(isDawn || isNight) && <span className="timer" aria-label={isDawn ? "Seconds until the Black Cat reveal" : "Seconds until morning"}>{seconds}s</span>}</div>
+      {(isDawn || isNight || table.phase === "confession") && <span className="timer" aria-label={isDawn ? "Seconds until the Black Cat reveal" : isNight ? "Seconds until confession" : "Seconds until the Night result"}>{seconds}s</span>}</div>
     </div>
     {error && <p className="alert" role="alert">{error}</p>}
     <div className="game-grid">
       <div className="game-main">
         <section className="table panel" aria-label="Public table">
-          <div className="tabletitle"><h2>Public table</h2><span>{table.mode === "opening" && table.blackCat !== null ? `${table.turnsFinished.length} turns finished` : `${table.players.length}/4 seats`}</span></div>
+          <div className="tabletitle"><h2>Public table</h2><span>{table.mode === "match" ? `${table.deckCount} in deck` : table.mode === "opening" && table.blackCat !== null ? `${table.turnsFinished.length} turns finished` : `${table.players.length}/4 seats`}</span></div>
           <div className="seats">
             {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`} className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat ? "selected" : ""}`}>
               <Art id={portraits[i]} className="seat-portrait" /><strong>{p.name}{i === table.you.seat ? " (you)" : ""}</strong>
@@ -240,19 +244,19 @@ function App() {
             </div> : <div className="seat empty" key={i}>Empty seat</div>)}
           </div>
           {table.phase === "lobby" && <div className="moment">
-            <p>Invite friends with <strong>{table.code}</strong>. The opening playtest is for four human players.</p>
+            <p>Invite friends with <strong>{table.code}</strong>. The small-deck match and the opening playtest are for four human players.</p>
             <button onClick={() => void copyRoom()}>{copied ? "Invite copied" : "Copy invite link"}</button>
             {table.you.host && <div className="setup">
               <label>Playtest mode<select value={mode} onChange={e => setMode(e.target.value as Mode)}>
-                <option value="opening">Four-player opening</option><option value="scripted">Scripted training round</option>
+                <option value="match">Four-player small-deck match</option><option value="opening">Four-player opening</option><option value="scripted">Scripted training round</option>
               </select></label>
               {mode === "scripted" && <label><input type="checkbox" checked={fill} onChange={e => setFill(e.target.checked)}/> Fill empty seats with demo players</label>}
               {mode === "scripted" && fill && <label>Scripted Guard outcome<select value={preset} onChange={e => setPreset(e.target.value)}>
                 <option value="guard_save">Guard saves the target</option><option value="unprotected">Attack goes unprotected</option>
               </select></label>}
-              <button className="gold" disabled={pending || ((mode === "opening" || !fill) && table.players.length !== 4)}
-                onClick={() => void run({type:"start",mode,fill,preset})}>{mode === "opening" ? "Start first Dawn" : "Start prototype"}</button>
-              {mode === "opening" && table.players.length < 4 && <p>Need four players? Switch to the training round to try it with demo seats.</p>}
+              <button className="gold" disabled={pending || ((mode !== "scripted" || !fill) && table.players.length !== 4)}
+                onClick={() => void run({type:"start",mode,fill,preset})}>{mode !== "scripted" ? "Start first Dawn" : "Start prototype"}</button>
+              {mode !== "scripted" && table.players.length < 4 && <p>Need four players? Switch to the training round to try it with demo seats.</p>}
             </div>}
             {!table.you.host && <p>Waiting for the host to start.</p>}
           </div>}
@@ -265,7 +269,9 @@ function App() {
                   onClick={() => selected && void run({type:"dawn",target:selected.id})}>Lock Black Cat placement</button></>}
             </> : <p>Wait for Dawn. No choices are shown to the table yet.</p>}
           </div>}
-          {table.phase === "day" && <p className="moment">{table.you.canPlay ? "Pick a card below, then choose another seat, or draw two to end your turn." : "Watch confirmed actions in the log. Private previews aren’t shown to other players."}</p>}
+          {table.phase === "day" && <p className="moment">{table.you.canPass ? "No cards are available. Pass to the next living seat." :
+            table.you.canPlay ? (table.you.canDraw ? "Pick a card below, then choose another seat, or draw two to end your turn." : "Play another card if you can, or end your turn.") :
+            "Watch confirmed actions in the log. Private previews aren’t shown to other players."}</p>}
           {table.phase === "tryal" && tryal && <div className="moment">
             <p>{tryal.name} reached the threshold. {table.you.canReveal ? "Choose a face-down Tryal." : "Wait for the active player to choose a Tryal."}</p>
             {table.you.canReveal && <div className="buttons">
@@ -275,18 +281,33 @@ function App() {
           </div>}
           {isNight && <div className="moment night-moment"><span aria-hidden="true">☾</span>
             <p>Secret choices stay private until the bell.</p>
-            {!n && <p>Waiting for morning. Keep watching the table.</p>}
+            {!n && <p>{table.mode === "match" ? "Wait for the next phase. No targets or choices are shown." : "Waiting for morning. Keep watching the table."}</p>}
             {n && <><p><strong>Only you:</strong> {n.locked ? "Choice locked. Wait for morning." : n.kind === "protect" ? "Choose another living seat to protect." : "Choose a seat to target."}</p>
-              {!n.locked && <button className="gold" disabled={pending || !selected || seconds === 0} onClick={() => selected && void run({type:"night",target:selected.id})}>Lock {n.kind === "protect" ? "protection" : "target"}</button>}</>}
+              {!n.locked && <><p>{table.mode === "match" ? `Your private window: ${privateSeconds}s` : null}</p>
+                <button className="gold" disabled={pending || !selected || privateSeconds === 0} onClick={() => selected && void run({type:"night",target:selected.id})}>Lock {n.kind === "protect" ? "protection" : "target"}</button></>}</>}
+          </div>}
+          {table.phase === "confession" && <div className="moment night-moment">
+            <p>The attack target is hidden. Revealing one of your own Tryals protects you from the direct Night attack. The effects of a revealed Tryal still apply.</p>
+            {confession ? (confession.locked ? <p><strong>Only you:</strong> {confession.slot === null ? "You chose to stay silent." : "Your reveal is locked."} Wait for the bell.</p> :
+              <div className="buttons confession-actions">
+                {confession.slots.map(slot => <button key={slot} aria-pressed={pickedSlot === slot} disabled={pending || seconds === 0} onClick={()=>setPickedSlot(slot)}>Tryal {slot+1}: {table.you.tryals[slot]}</button>)}
+                <button className="gold" disabled={pending || seconds === 0 || pickedSlot === null} onClick={()=>pickedSlot !== null && void run({type:"confess",slot:pickedSlot})}>Confess with selected Tryal</button>
+                <button disabled={pending || seconds === 0} onClick={()=>void run({type:"confess"})}>Stay silent</button>
+              </div>) : <p>Watch the public table. You have no confession action.</p>}
+          </div>}
+          {table.phase === "match_over" && table.winner && <div className="moment result" role="status">
+            <span className="overline">Final verdict</span><p>{table.winner.reason}</p>
+            <ul className="final-sides">{table.finalSides?.map(s => <li key={s.id}>{table.players[s.id]?.name}: {s.team === "town" ? "Town" : "Witches"}</li>)}</ul>
+            <p>This test ends here. Start a new room to try another match.</p>
           </div>}
           {table.mode === "opening" && table.phase === "complete" && <div className="moment result" role="status">
             <span className="overline">Day one is done</span>
             <p>Every remaining player took one turn. The opening playtest stops here, before a full game.</p>
           </div>}
-          {table.mode === "scripted" && (table.phase === "morning" || table.phase === "complete") && <div className="moment result" role="status">
+          {(table.phase === "morning" || (table.mode === "scripted" && table.phase === "complete")) && <div className="moment result" role="status">
             <span className="overline">{table.outcome?.kind === "saved" ? "Saved" : table.outcome?.kind === "eliminated" ? "Eliminated" : "Quiet night"}</span>
             <p>{table.outcome?.text}</p>
-            {table.phase === "morning" && (table.you.host ? <button className="gold" disabled={pending} onClick={() => void run({type:"continue"})}>Continue to Day 2</button> : <p>Waiting for the host to continue.</p>)}
+            {table.phase === "morning" && (table.you.host ? <button className="gold" disabled={pending} onClick={() => void run({type:"continue"})}>Continue to Day {table.mode === "match" ? table.day+1 : 2}</button> : <p>Waiting for the host to continue.</p>)}
             {table.phase === "complete" && <p>Back to daylight. This demo stops here, before a full match or final victory.</p>}
           </div>}
         </section>
@@ -305,6 +326,7 @@ function App() {
                 {card && <button disabled={pending} onClick={() => {setPickedCard(null);setPickedSeat(null);}}>Cancel preview</button>}
                 {card && <button className="gold" disabled={pending || !selected} onClick={() => selected && void run({type:"play",card_id:card.id,target:selected.id})}>Confirm play</button>}
                 {table.you.canDraw && <button disabled={pending} onClick={() => void run({type:"draw"})}>Draw 2 and end</button>}
+                {table.you.canPass && <button disabled={pending} onClick={() => void run({type:"pass"})}>Pass turn</button>}
                 {table.you.canEnd && <button disabled={pending} onClick={() => void run({type:"end"})}>End turn</button>}
               </div>
             </div>}

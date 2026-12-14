@@ -1,12 +1,13 @@
-"""Server-owned rules for the four-player opening and scripted training round."""
+"""Server-owned rules for the small-deck match and training modes."""
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from secrets import SystemRandom
 from typing import Literal
 
-Phase = Literal["lobby", "dawn", "day", "tryal", "night", "morning", "complete"]
-Mode = Literal["opening", "scripted"]
+Phase = Literal["lobby", "dawn", "day", "tryal", "night", "confession", "morning", "complete", "match_over"]
+Mode = Literal["opening", "scripted", "match"]
+NIGHT_CARD = ("special-night", "night")
 RNG = SystemRandom()
 TRYAL_DATA = Path(__file__).resolve().parents[2] / "game_data" / "tryals.json"
 FOUR_PLAYER_DEAL = next(row for row in json.loads(TRYAL_DATA.read_text(encoding="utf-8"))["distribution"]
@@ -36,6 +37,8 @@ class Seat:
     hand: list[tuple[str, str]] = field(default_factory=list)
     tryals: list[str] = field(default_factory=list)
     revealed: set[int] = field(default_factory=set)
+    red_cards: list[tuple[str, str, int]] = field(default_factory=list)
+    witch_aligned: bool = False
 
 
 @dataclass
@@ -57,6 +60,15 @@ class Table:
     black_cat: int | None = None
     turns_finished: set[int] = field(default_factory=set)
     deck: list[tuple[str, str]] = field(default_factory=list)
+    discard: list[tuple[str, str]] = field(default_factory=list)
+    private_revisions: dict[int, int] = field(default_factory=dict)
+    day_number: int = 1
+    pending_draws: int = 0
+    interrupted_seat: int | None = None
+    secret_step: Literal["witch", "guard"] | None = None
+    secret_deadline_ms: int | None = None
+    confessions: dict[int, int | None] = field(default_factory=dict)
+    winner: dict | None = None
     accepted: dict[tuple[int, str], None] = field(default_factory=dict)
 
     def event(self, text: str) -> None:
@@ -92,7 +104,7 @@ class Table:
         self.phase, self.active = "day", 0
         self.event(f"Day 1. {self.seats[0].name} goes first. The fixture begins with four accusations on {self.seats[1].name}.")
 
-    def start_opening(self, deadline_ms: int) -> None:
+    def start_opening(self, deadline_ms: int, mode: Mode = "opening") -> None:
         if len(self.seats) != 4:
             raise RuleError("The four-player opening requires four human players. Use the training round for fewer.")
         deal = FOUR_PLAYER_DEAL
@@ -103,14 +115,19 @@ class Table:
         )
         RNG.shuffle(tryals)
         # A transparent, limited playtest deck, not the full published deck.
-        cards = ["accusation"] * 16 + ["evidence"] * 10 + ["alibi"] * 8 + ["witness"] * 4
-        self.deck = [(f"opening-{i + 1}", kind) for i, kind in enumerate(cards)]
+        counts = (8, 5, 3, 2) if mode == "match" else (16, 10, 8, 4)
+        cards = [kind for kind, count in zip(("accusation","evidence","alibi","witness"),counts)
+                 for _ in range(count)]
+        self.deck = [(f"deal-{i + 1}", kind) for i, kind in enumerate(cards)]
         RNG.shuffle(self.deck)
         width = deal["tryals_per_player"]
         for i, seat in enumerate(self.seats):
             seat.tryals = tryals[i * width:(i + 1) * width]
+            seat.witch_aligned = "Witch" in seat.tryals
             seat.hand = [self.deck.pop() for _ in range(3)]
-        self.mode, self.phase, self.deadline_ms = "opening", "dawn", deadline_ms
+        if mode == "match":
+            self.deck.insert(0, NIGHT_CARD)
+        self.mode, self.phase, self.deadline_ms = mode, "dawn", deadline_ms
         self.event("First Dawn. Keep your Tryals private. The Black Cat will be revealed when the lantern lights.")
 
     def finish_dawn(self) -> None:
@@ -128,6 +145,9 @@ class Table:
         previous = self.active
         self.turns_finished.add(previous)
         self.played = False
+        if self.mode == "match":
+            self.advance_match_turn(previous)
+            return
         for step in range(1, len(self.seats) + 1):
             following = (previous + step) % len(self.seats)
             if following not in self.turns_finished and self.seats[following].alive:
@@ -138,14 +158,195 @@ class Table:
         self.event("First Day complete. Every remaining player has taken one turn.")
 
     def role_for(self, seat_id: int) -> str:
-        if self.mode != "opening":
+        if self.mode not in ("opening", "match"):
             return ROLE_NAMES[seat_id]
         own = self.seats[seat_id]
-        witch = "Witch" in own.tryals
+        witch = own.witch_aligned
         guard = "Constable" in own.tryals and own.tryals.index("Constable") not in own.revealed
         if witch and guard:
             return "Witch and Guard"
         return "Witch" if witch else "Guard" if guard else "Villager"
+
+    def touch_private(self, seat_id: int) -> None:
+        self.private_revisions[seat_id] = self.private_revisions.get(seat_id, 0) + 1
+
+    def match_night_role(self, seat: int) -> str | None:
+        player = self.seats[seat]
+        if self.phase != "night" or not player.alive:
+            return None
+        if self.secret_step == "witch" and player.witch_aligned:
+            return "choose"
+        if self.secret_step == "guard" and "Guard" in self.role_for(seat):
+            return "protect"
+        return None
+
+    def deadline(self) -> int | None:
+        if self.phase == "night" and self.mode == "match":
+            return self.secret_deadline_ms
+        if self.phase in ("dawn", "night", "confession"):
+            return self.deadline_ms
+        return None
+
+    def advance_match_turn(self, previous: int) -> None:
+        self.phase, self.played = "day", False
+        for step in range(1, len(self.seats) + 1):
+            which = (previous + step) % len(self.seats)
+            if self.seats[which].alive:
+                self.active = which
+                self.event(f"{self.seats[which].name} takes the next turn.")
+                return
+        raise RuleError("No players remain.")
+
+    def refill(self) -> None:
+        if not self.deck and self.discard:
+            cards = self.discard[:]
+            self.discard.clear()
+            RNG.shuffle(cards)
+            self.deck = [NIGHT_CARD, *cards]
+
+    def clear_red(self, target: Seat) -> None:
+        if self.mode == "match":
+            self.discard.extend((cid, kind) for cid, kind, _ in target.red_cards)
+        target.red_cards.clear()
+        target.accusations = 0
+
+    def update_pressure(self, target: Seat, card: tuple[str, str], change: int) -> None:
+        if self.mode != "match":
+            target.accusations = max(0, target.accusations + change)
+            return
+        if change > 0:
+            target.red_cards.append((*card, change))
+        else:
+            self.discard.append(card)
+            # The limited deck tracks points on each red card; reduce oldest first.
+            remaining = -change
+            keep = []
+            for cid, kind, points in target.red_cards:
+                reduction = min(remaining, points)
+                points -= reduction
+                remaining -= reduction
+                if points:
+                    keep.append((cid, kind, points))
+                else:
+                    self.discard.append((cid, kind))
+            target.red_cards = keep
+        target.accusations = sum(points for _, _, points in target.red_cards)
+
+    def eliminate(self, seat_id: int) -> None:
+        seat = self.seats[seat_id]
+        seat.alive = False
+        if self.mode == "match":
+            self.discard.extend(seat.hand)
+            self.clear_red(seat)
+        seat.hand.clear()
+        seat.revealed = set(range(len(seat.tryals)))
+        if self.black_cat == seat_id:
+            self.black_cat = None
+
+    def check_winner(self) -> bool:
+        if self.mode != "match":
+            return False
+        if all(i in seat.revealed for seat in self.seats for i, card in enumerate(seat.tryals) if card == "Witch"):
+            winner = {"team": "town", "title": "The town wins", "reason": "Every Witch Tryal was revealed."}
+        elif (living := [s for s in self.seats if s.alive]) and all(s.witch_aligned for s in living):
+            winner = {"team": "witches", "title": "The Witches win", "reason": "Only Witch-aligned players remain at the table."}
+        else:
+            return False
+        self.winner = winner
+        self.phase, self.active, self.deadline_ms, self.secret_deadline_ms = "match_over", None, None, None
+        self.pending_draws, self.interrupted_seat = 0, None
+        self.event(f"{winner['title']}. {winner['reason']}")
+        return True
+
+    def take_match_draw(self, seat_id: int, now_ms: int, slot_ms: int) -> None:
+        self.refill()
+        if not self.deck:
+            raise RuleError("No cards to draw. Play a card if you can.")
+        player = self.seats[seat_id]
+        for remaining in (1, 0):
+            if not self.deck:
+                break
+            card = self.deck.pop()
+            if card[1] == "night":
+                self.interrupted_seat, self.pending_draws = seat_id, remaining
+                self.attack, self.protection, self.outcome = None, None, None
+                self.confessions.clear()
+                self.phase, self.secret_step = "night", "witch"
+                self.secret_deadline_ms, self.deadline_ms = now_ms + slot_ms, now_ms + 2 * slot_ms
+                self.event(f"{player.name} drew Night. Their turn is paused.")
+                return
+            player.hand.append(card)
+            self.event(f"{player.name} drew a card.")
+        self.finish_day_turn()
+
+    def tick_match_secret(self, confession_ms: int) -> set[int] | None:
+        """Return private recipients, or None for a public transition."""
+        if self.secret_step == "witch":
+            before = {i for i in range(len(self.seats)) if self.match_night_role(i)}
+            self.secret_step, self.secret_deadline_ms = "guard", self.deadline_ms
+            recipients = before | {i for i in range(len(self.seats)) if self.match_night_role(i)}
+            for i in recipients:
+                self.touch_private(i)
+            return recipients
+        assert self.deadline_ms is not None
+        self.phase = "confession"
+        self.deadline_ms += confession_ms
+        self.secret_step, self.secret_deadline_ms = None, None
+        self.event("The lanterns relight. Confess now or stay silent before the attack is revealed.")
+        return None
+
+    def resolve_match_night(self) -> None:
+        """Public resolution: staged confessions first, then the hidden attack."""
+        self.deadline_ms = None
+        safe = set()
+        for i, seat in enumerate(self.seats):
+            slot = self.confessions.get(i)
+            if seat.alive and slot is not None:
+                face = seat.tryals[slot]
+                seat.revealed.add(slot)
+                safe.add(i)
+                self.event(f"{seat.name} confessed and revealed: {face}.")
+                if face == "Witch" or len(seat.revealed) == len(seat.tryals):
+                    self.eliminate(i)
+                    self.event(f"{seat.name} is out. Their remaining Tryals are revealed.")
+                    if self.check_winner():
+                        return
+        self.phase = "morning"
+        if self.attack is None:
+            kind, text = "quiet", "No attack was locked in. The village is quiet."
+        else:
+            victim = self.seats[self.attack]
+            if not victim.alive:
+                kind, text = "quiet", f"The attack targeted {victim.name}, who was already out."
+            elif self.attack == self.protection:
+                kind, text = "saved", f"{victim.name} survived: Guard protection stopped the attack."
+            elif self.attack in safe:
+                kind, text = "saved", f"{victim.name} survived the attack after confessing."
+            else:
+                self.eliminate(self.attack)
+                kind, text = "eliminated", f"{victim.name} was eliminated. Their remaining Tryals are revealed."
+        self.outcome = {"kind": kind, "target": self.attack, "text": text}
+        self.event(text)
+        self.check_winner()
+
+    def resume_match(self) -> None:
+        assert self.interrupted_seat is not None
+        interrupted = self.interrupted_seat
+        player = self.seats[interrupted]
+        self.day_number += 1
+        self.refill()
+        if self.pending_draws and player.alive:
+            if self.deck and self.deck[-1] != NIGHT_CARD:
+                player.hand.append(self.deck.pop())
+                self.event(f"{player.name} finished the interrupted draw.")
+            else:
+                self.event("No ordinary cards were available to finish the interrupted draw.")
+        elif self.pending_draws:
+            self.event(f"{player.name} is out, so their interrupted draw is skipped.")
+        self.event(f"Day {self.day_number} begins.")
+        self.interrupted_seat, self.pending_draws = None, 0
+        self.turns_finished.clear()
+        self.advance_match_turn(interrupted)
 
     def begin_night(self, deadline_ms: int) -> None:
         self.phase, self.active = "night", None
@@ -175,12 +376,13 @@ class Table:
             self.outcome = {"kind": kind, "target": self.attack, "text": text}
         self.event(self.outcome["text"])
 
-    def apply(self, seat_id: int, action, now_ms: int, night_ms: int, dawn_ms: int = 20000) -> bool:
+    def apply(self, seat_id: int, action, now_ms: int, night_ms: int, dawn_ms: int = 20000,
+              match_slot_ms: int = 12000) -> bool:
         """Return True only for a public update. A private choice changes no public revision."""
         key = (seat_id, action.id)
         if key in self.accepted:
             return False
-        if self.phase in ("night", "dawn") and self.deadline_ms is not None and now_ms >= self.deadline_ms:
+        if (deadline := self.deadline()) is not None and now_ms >= deadline:
             raise RuleError("Secret choices have closed. Wait for the table to update.")
         if action.revision != self.revision:
             raise RuleError("The table changed. Review the current state first.")
@@ -189,11 +391,11 @@ class Table:
             raise RuleError("That seat is spectating.")
         public = True
         if action.type == "start" and self.phase == "lobby" and seat_id == 0:
-            if action.mode == "opening":
-                self.start_opening(now_ms + dawn_ms)
+            if action.mode in ("opening", "match"):
+                self.start_opening(now_ms + dawn_ms, action.mode)
             else:
                 self.start(action.fill, action.preset)
-        elif action.type == "dawn" and self.phase == "dawn" and "Witch" in who.tryals:
+        elif action.type == "dawn" and self.phase == "dawn" and who.witch_aligned:
             if action.target is None:
                 raise RuleError("Choose a seat for the Black Cat.")
             if self.dawn_pick is not None:
@@ -211,7 +413,7 @@ class Table:
             before = target.accusations
             who.hand.remove(card)
             self.played = True
-            target.accusations = max(0, before + change)
+            self.update_pressure(target, card, change)
             if target.accusations >= 7:
                 self.phase, self.trial_target = "tryal", action.target
             self.event(f"{who.name} played {name} on {target.name}: {before} → {target.accusations} accusations.")
@@ -223,30 +425,58 @@ class Table:
                 raise RuleError("Choose a face-down Tryal.")
             target.revealed.add(slot)
             face = target.tryals[slot]
-            target.accusations = 0
+            self.clear_red(target)
+            target_id = self.trial_target
             self.trial_target, self.phase = None, "day"
             self.event(f"{who.name} revealed {target.name}’s Tryal {slot + 1}: {face}. Accusations cleared.")
-            if self.mode == "opening" and (face == "Witch" or len(target.revealed) == len(target.tryals)):
-                target.alive = False
-                target.hand.clear()
-                target.revealed = set(range(len(target.tryals)))
+            if self.mode in ("opening", "match") and (face == "Witch" or len(target.revealed) == len(target.tryals)):
+                self.eliminate(target_id)
                 self.event(f"{target.name} is out. Their remaining Tryals are revealed.")
+                self.check_winner()
         elif action.type in ("draw", "end") and self.phase == "day" and seat_id == self.active:
             if action.type == "draw" and self.played:
                 raise RuleError("You already played a card. End your turn instead.")
             if action.type == "end" and not self.played:
                 raise RuleError("Play at least one card or choose Draw 2.")
-            if action.type == "draw":
-                if self.mode == "opening":
-                    who.hand += [self.deck.pop(), self.deck.pop()]
-                else:
-                    who.hand += [("draw-1", "alibi"), ("draw-2", "accusation")]
-                self.event(f"{who.name} drew two cards.")
-            if self.mode == "opening":
+            if action.type == "draw" and self.mode == "match":
+                self.take_match_draw(seat_id, now_ms, match_slot_ms)
+            elif self.mode == "match":
                 self.finish_day_turn()
             else:
-                self.begin_night(now_ms + night_ms)
-        elif action.type == "night" and self.phase == "night" and seat_id in (2, 3):
+                if action.type == "draw":
+                    if self.mode == "opening":
+                        who.hand += [self.deck.pop(), self.deck.pop()]
+                    else:
+                        who.hand += [("draw-1", "alibi"), ("draw-2", "accusation")]
+                    self.event(f"{who.name} drew two cards.")
+                if self.mode == "opening":
+                    self.finish_day_turn()
+                else:
+                    self.begin_night(now_ms + night_ms)
+        elif action.type == "pass" and self.phase == "day" and self.mode == "match" and seat_id == self.active:
+            if who.hand or self.deck or self.discard:
+                raise RuleError("A play or a draw is still available.")
+            self.event(f"{who.name} passed because no cards were available.")
+            self.finish_day_turn()
+        elif action.type == "night" and self.phase == "night" and self.mode == "match":
+            role = self.match_night_role(seat_id)
+            target = action.target
+            if role is None or target is None or not self.seats[target].alive or (role == "protect" and target == seat_id):
+                raise RuleError("That secret choice is not available.")
+            field_name = "protection" if role == "protect" else "attack"
+            if getattr(self, field_name) is not None:
+                raise RuleError("Your choice is already locked.")
+            setattr(self, field_name, target)
+            public = False
+        elif action.type == "confess" and self.phase == "confession" and self.mode == "match":
+            slot = action.slot
+            if seat_id in self.confessions:
+                raise RuleError("Your decision is already locked.")
+            if slot is not None and (slot >= len(who.tryals) or slot in who.revealed):
+                raise RuleError("Choose one of your face-down Tryals, or stay silent.")
+            self.confessions[seat_id] = slot
+            public = False
+        elif action.type == "night" and self.phase == "night" and self.mode == "scripted" and seat_id in (2, 3):
             target = action.target
             if target is None or not self.seats[target].alive or (seat_id == 2 and target == seat_id):
                 raise RuleError("Choose an eligible seat.")
@@ -258,13 +488,18 @@ class Table:
                 raise RuleError("Your choice is already locked.")
             public = False
         elif action.type == "continue" and self.phase == "morning" and seat_id == 0:
-            self.phase = "complete"
-            self.event("Day 2. The prototype round is complete.")
+            if self.mode == "match":
+                self.resume_match()
+            else:
+                self.phase = "complete"
+                self.event("Day 2. The prototype round is complete.")
         else:
             raise RuleError("This move is not available to your seat right now.")
         if len(self.accepted) >= 128:
             self.accepted.pop(next(iter(self.accepted)))
         self.accepted[key] = None
+        if not public:
+            self.touch_private(seat_id)
         return public
 
     def snapshot(self, seat_id: int) -> dict:
@@ -272,10 +507,15 @@ class Table:
         own = self.seats[seat_id]
         active = self.active if self.phase in ("day", "tryal") else None
         dawn = None
-        if self.phase == "dawn" and "Witch" in own.tryals:
+        if self.phase == "dawn" and own.witch_aligned:
             dawn = {"locked": self.dawn_pick is not None, "selected": self.dawn_pick}
         night = None
-        if self.phase == "night" and own.alive and seat_id in (2, 3):
+        if self.phase == "night" and self.mode == "match" and (role := self.match_night_role(seat_id)):
+            selected = self.protection if role == "protect" else self.attack
+            night = {"kind": role, "locked": selected is not None, "selected": selected,
+                     "privateDeadlineMs": self.secret_deadline_ms,
+                     "targets": [i for i, p in enumerate(self.seats) if p.alive and (role != "protect" or i != seat_id)]}
+        elif self.phase == "night" and self.mode == "scripted" and own.alive and seat_id in (2, 3):
             selected = self.protection if seat_id == 2 else self.attack
             night = {
                 "kind": "protect" if seat_id == 2 else "choose",
@@ -283,6 +523,10 @@ class Table:
                 "selected": selected,
                 "targets": [i for i, s in enumerate(self.seats) if s.alive and (i != seat_id or seat_id == 3)],
             }
+        confession = None
+        if self.phase == "confession" and own.alive:
+            confession = {"locked": seat_id in self.confessions, "slot": self.confessions.get(seat_id),
+                          "slots": [i for i in range(len(own.tryals)) if i not in own.revealed]}
         seats = [
             {"id": i, "name": s.name, "bot": s.bot, "alive": s.alive,
              "count": len(s.hand), "accusations": s.accusations,
@@ -292,6 +536,9 @@ class Table:
         return {
             "phase": self.phase, "revision": self.revision, "active": active,
             "mode": self.mode, "blackCat": self.black_cat, "turnsFinished": sorted(self.turns_finished),
+            "day": self.day_number, "deckCount": len(self.deck), "winner": self.winner,
+            "finalSides": [{"id": i, "team": "witches" if p.witch_aligned else "town"}
+                           for i, p in enumerate(self.seats)] if self.phase == "match_over" else None,
             "players": seats, "log": self.log[-15:],
             "tryalTarget": self.trial_target, "deadlineMs": self.deadline_ms, "outcome": self.outcome,
             "you": {
@@ -300,11 +547,16 @@ class Table:
                 "tryals": own.tryals if own.alive else [],
                 "hand": [{"id": cid, "name": CARDS[k][0], "effect": CARDS[k][1], "detail": CARDS[k][2]}
                          for cid, k in own.hand],
-                "canDraw": self.phase == "day" and seat_id == active and not self.played,
+                "canDraw": self.phase == "day" and seat_id == active and not self.played
+                           and (self.mode != "match" or bool(self.deck or self.discard)),
+                "canPass": self.phase == "day" and seat_id == active and self.mode == "match"
+                           and not self.played and not (own.hand or self.deck or self.discard),
                 "canEnd": self.phase == "day" and seat_id == active and self.played,
                 "canPlay": self.phase == "day" and seat_id == active and own.alive,
                 "canReveal": self.phase == "tryal" and seat_id == active,
                 "night": night,
                 "dawn": dawn,
+                "confession": confession,
+                "viewRevision": self.private_revisions.get(seat_id, 0),
             },
         }

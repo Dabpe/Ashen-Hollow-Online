@@ -83,3 +83,7 @@ button:disabled{cursor:default;opacity:.7}
 .card{min-height:84px}
 .seat.empty{min-height:126px}
 @media(max-width:455px){.seat{min-height:100px}.seat-portrait{width:49px}.seat .tryal-backs{gap:2px}}
+
+.confession-actions{margin-top:.65rem}
+.final-sides{margin:.6rem 0 .7rem;padding-left:1.3rem;color:var(--cream)}
+.final-sides li{margin:.18rem 0}

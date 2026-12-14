@@ -18,6 +18,7 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     await fill(host,0);
     await host.getByRole("button",{name:"Host a table"}).click();
     const room=(await host.locator(".room-label b").innerText()).trim();
+    await host.getByLabel("Playtest mode").selectOption("opening");
     await expect(host.getByRole("button",{name:"Start first Dawn"})).toBeDisabled();
     // Join sequentially so the seat IDs and the expected clockwise order match.
     for (let i=1;i<4;i++) {
