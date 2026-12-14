@@ -1,0 +1,1301 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ashen Hollow | Discard Pile</title>
+<style>
+@font-face{font-family:DM;src:url(assets/body.ttf)}@font-face{font-family:DM;src:url(assets/bold.ttf);font-weight:700}@font-face{font-family:Fraunces;src:url(assets/heading.ttf);font-weight:700}
+:root{color-scheme:dark;--ink:#0e2339;--text:#eaf8fb;--muted:#a7c5cc;--line:#43636d;--gold:#ffe19b;--mint:#a6ebd8;--film:#112c29;--rail:#152b36}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1c2a;color:var(--text);font:14px/1.3 DM,system-ui,sans-serif;min-width:280px}
+button{font:inherit;cursor:pointer;color:inherit;border:0;padding:0;background:none}
+button:focus-visible{outline:3px solid #ffe29b;outline-offset:3px}
+[hidden]{display:none!important}
+svg{display:block}
+.page{max-width:1620px;margin:auto;padding:0 26px}
+header{height:66px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #31505b;gap:14px}
+.brand{display:flex;align-items:center;gap:11px;color:#fff6dc}
+.brand-icon{display:grid;place-items:center;width:37px;height:37px;border:1px solid #aa9b69;border-radius:12px;background:#28464c;color:var(--gold)}
+.brand strong{font:700 24px/1 Fraunces,Georgia,serif;display:block}
+.brand small,.eyebrow{font-size:10px;letter-spacing:.18em;color:var(--muted);font-weight:700;text-transform:uppercase}
+.modes{display:flex;align-items:center;gap:7px}
+.mode{padding:7px 11px;border-radius:8px;border:1px solid #3a5662;color:#cbe5e7;white-space:nowrap}
+.mode[aria-pressed=true]{background:#22414a;color:#fff1c7;border-color:#8a9571}
+.status{display:flex;align-items:center;gap:10px;padding:10px 0}
+.phase,.count-top{white-space:nowrap;border:1px solid #526a6e;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:700}
+.phase{color:#ffecaf;background:#383e32;border-color:#737053}
+.status strong{font-size:15px}.status .hint{color:var(--muted);margin-left:1px}.count-top{margin-left:auto;color:#c9e5e3}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 253px;gap:13px}
+.left,.right{min-width:0}
+.stage{position:relative;isolation:isolate;height:clamp(470px,57vh,630px);border-radius:17px 17px 8px 8px;background:#386859;border:1px solid #739990;overflow:hidden}
+.scene,.shade{z-index:-4;position:absolute;inset:0;pointer-events:none;background:center 50%/cover url(assets/clearing.webp);transition:filter .65s}
+.shade{z-index:-3;background:linear-gradient(180deg,#1646492c 5%,transparent 41%,#102f3270 100%);box-shadow:inset 0 0 82px #142b3b77}
+.felt{position:absolute;left:50%;top:50%;width:83%;height:78%;z-index:-1;translate:-50% -50%;border-radius:50%;border:3px solid #c3bc80;background:radial-gradient(ellipse at 46% 38%,#3a7a73 0%,#1c5558 64%,#183e48 100%);box-shadow:0 0 0 6px #24484a,0 0 0 8px #9aae8e,0 13px 0 7px #214143,0 18px 15px 11px #182e34b9,inset 0 0 0 6px #12384077,inset 0 0 48px #0c282899}
+.felt::after,.felt::before{content:"";position:absolute;inset:5%;border-radius:inherit;border:1px solid #bedcc54c}
+.felt::after{inset:8%;border:1px dashed #a3cfbd28}
+.inlay{position:absolute;width:45%;height:63%;left:50%;top:50%;translate:-50% -50%;color:#cfe3c29a;opacity:.28}
+.firefly{position:absolute;z-index:-2;width:5px;height:5px;border-radius:50%;background:#fff0a0;box-shadow:0 0 17px 7px #fbde7060;opacity:.5;pointer-events:none}
+.seat{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;z-index:2;display:grid;justify-items:center;width:92px;min-height:76px;text-align:center;border-radius:12px;color:#f2fffc}
+.badge{width:57px;height:57px;border-radius:50%;padding:3px;background:#173d44;border:2px solid #a8d2be;box-shadow:0 4px 0 #102c36,0 6px 12px #0f29347f;position:relative}
+.badge img{width:100%;height:100%;display:block;border-radius:50%;object-fit:cover}
+.chit{position:absolute;bottom:-3px;right:-8px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#203b49;border:1px solid #acbbb4;color:#e9faf2;font-weight:700;font-size:11px}
+.chit.warn{background:#874b50;border-color:#ffbf95;color:#fff4da}
+.name{position:relative;display:block;margin-top:-2px;padding:3px 8px 4px;border:1px solid #739b98;border-radius:6px;background:#173340;color:#effbf8;font-size:12px;font-weight:700;line-height:1;white-space:nowrap;box-shadow:0 2px 4px #102d4780}
+.name em{font-size:8px;font-style:normal;color:var(--gold);margin-left:3px;letter-spacing:.04em}
+.seat[data-current=true] .badge{border-color:#ffe399;background:#f9ca82;box-shadow:0 0 0 3px #f7d99555,0 0 15px #ffdd6888}
+.seat[data-current=true] .name{background:#fee39a;border-color:#ffe7a3;color:#292d2b}
+.seat[data-current=true] .name em{color:#543b24}
+.seat[data-target=true] .badge,.seat.aim .badge{border-color:#b6ffcb;box-shadow:0 0 0 3px #a3f8c36b,0 0 20px #99ffb48f}
+.seat[data-target=true] .name{border-color:#b6ffcb}
+.center{position:absolute;z-index:1;top:49%;left:50%;translate:-50% -50%;display:grid;justify-items:center;text-align:center;width:min(52%,360px);pointer-events:none}
+.center .eyebrow{color:#d6ede2;font-size:9px}.center h1{font:700 clamp(23px,3.1vw,50px)/1 Fraunces,Georgia,serif;margin:6px 0 12px;color:#ffedba;text-shadow:0 2px 3px #102b40}
+.piles{display:flex;justify-content:center;gap:20px;font-size:10px;color:#d5e9e2}
+.piles>div{display:grid;justify-items:center;gap:6px}
+.stack,.discard{display:grid;place-items:center;width:39px;height:52px;border-radius:7px;color:#f8dda5;background:linear-gradient(145deg,#2c5f64,#17394d);border:1px solid #ead698;rotate:-9deg;box-shadow:2px 2px #284654,3px 4px #ddcb91,5px 6px #203946}
+.discard{rotate:9deg;border:1px dashed #c5dfce;background:#183d4bbc;color:#9ebfc0;box-shadow:none}
+.parked{position:absolute;z-index:4;left:var(--px);top:var(--py);translate:-50% -50%;pointer-events:none;rotate:8deg;text-align:center}
+.parked .card{width:62px;min-height:77px;rotate:0;transform:none;border-color:#ffdf8f;background:#fff2d7;outline:2px dashed #fee49b;outline-offset:2px}
+.parked .card img{height:38px}.parked .card small{display:none}
+.parked label{display:block;font-size:9px;color:#2c332e;background:#ffe39f;border-radius:4px;padding:1px 4px;margin-top:4px;font-weight:700}
+.hand{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:160px;padding:9px 14px;border:1px solid #4b7576;border-top:0;border-radius:8px 8px 17px 17px;background:radial-gradient(ellipse at 50% 0%,#274b4a,#172e3b 80%)}
+.hand-meta{display:grid;gap:3px;align-content:center}
+.hand-meta strong{font:700 21px/1.1 Fraunces,Georgia,serif;color:#fef1cd}
+.hand-meta small{color:var(--muted);font-size:10px}.cards{display:flex;align-items:end;justify-content:center;min-width:0;padding:4px 15px 0}
+.card{--tone:#a74750;--paper:#ffe5d8;display:grid;gap:2px;justify-items:center;align-content:start;width:87px;min-height:117px;background:linear-gradient(145deg,#fffaf0,var(--paper));color:#162d43;border:2px solid var(--tone);border-top-width:4px;border-radius:9px;padding:3px 3px 6px;box-shadow:0 3px #8d9f9c,0 7px 10px #020f2199;rotate:var(--r,0deg);transform-origin:bottom center;transform:translateY(var(--dy,0));transition:transform .18s,opacity .18s;touch-action:none}
+.card.in-hand+ .card{margin-left:-3px}
+.card.blue{--tone:#315f91;--paper:#dceefa}.card.green{--tone:#37755c;--paper:#d8f3df}
+.card img{width:100%;height:62px;object-fit:cover;border-radius:5px;border:1px solid #43566b69;pointer-events:none}
+.card small{font-size:8px;color:#4a5165;letter-spacing:.06em;text-transform:uppercase}.card strong{font-size:12px;white-space:nowrap}
+.in-hand:hover,.in-hand:focus-visible{z-index:2;transform:translateY(-10px);rotate:0deg}
+.in-hand.staged,.in-hand.moving{opacity:.35}
+.actions{justify-self:end;display:grid;gap:7px;width:min(100%,134px)}
+.primary,.secondary,.quiet{border-radius:7px;padding:8px 10px;font-size:12px;font-weight:700;text-align:center;min-height:35px}
+.primary{background:#ffe098;color:#2c3029;border:1px solid #fcdfa0;box-shadow:0 2px 0 #ad8748}
+.secondary{background:#234754;border:1px solid #638f92;color:#f7fff9}
+.quiet{background:#1b3948;border:1px solid #627f88;color:#e6f6f2}
+button:disabled{opacity:.45;cursor:not-allowed}
+.confirm{position:absolute;left:50%;bottom:8px;translate:-50% 0;z-index:8;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 8px 6px 12px;border:1px solid #f2d88f;border-radius:10px;background:#233438;box-shadow:0 4px 12px #061623b5;width:max-content;max-width:97%;font-size:11px}
+.confirm strong{color:#ffe6a6}
+.right{display:flex;flex-direction:column;gap:10px}
+.panel{display:flex;flex-direction:column;gap:9px;border:1px solid #41626e;border-radius:12px;background:linear-gradient(145deg,#173544,#152a38);padding:13px}
+.panel h2{font:700 21px/1.1 Fraunces,Georgia,serif;color:#fff5d4;margin:0}
+.watch{gap:12px}
+.feed-item{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;padding-top:10px;border-top:1px solid #4b626a;color:#d5eae9;font-size:12px}
+.feed-item strong{color:#ffebae}
+.feed-item img{width:26px;height:26px;object-fit:cover;border-radius:50%;border:1px solid #769986}
+.feed-item small{display:block;font-size:10px;color:var(--muted);margin-top:2px}
+.legend{display:flex;align-items:center;gap:8px;color:#d4eae8;font-size:11px}
+.dot{width:9px;height:9px;border-radius:50%;background:#9cd5bd;border:1px solid #c7e7dd}.dot.gold{background:#ffe098}.dot.clay{background:#9d5960;border-color:#e4a789}
+.own-row{display:flex;gap:6px}
+.tryal{width:27px;height:36px;display:grid;place-items:center;border-radius:4px;background:#3a3653;border:1px solid #9a8baa;color:#e8c5e6}
+.private-note{color:var(--muted);font-size:11px}
+.mobile-feed{display:none}
+footer{display:flex;justify-content:space-between;gap:8px;padding:10px 1px 8px;color:#a4bfc4;font-size:10px}
+.dialog{border:1px solid #789792;border-radius:14px;background:#153448;color:var(--text);max-width:min(340px,91vw);width:100%;padding:15px 18px;box-shadow:0 12px 40px #081e32c7}
+.dialog::backdrop{background:#051727ac}
+.dialog h2{color:#ffe6a4;font:700 26px/1.1 Fraunces,Georgia,serif;margin:0 0 8px}
+.dialog img{width:140px;height:140px;display:block;margin:8px auto;border-radius:9px;object-fit:cover}
+.dialog p{margin:8px 0 12px;color:#cfe6e6}.dialog .buttons{display:flex;gap:9px}
+.ghost,.fly{position:fixed;z-index:20;pointer-events:none;rotate:0deg;translate:-50% -60%;transform:scale(.95)}
+.night .scene{filter:brightness(.54) saturate(.75) hue-rotate(26deg)}
+.night .shade{background:linear-gradient(150deg,#466cce8c,#162c6a55 50%,#101f5899)}
+.night .felt{background:radial-gradient(ellipse at 47% 33%,#3d647d,#25445f 61%,#182f4f);border-color:#9eabbd;box-shadow:0 0 0 6px #213b52,0 0 0 8px #7892a8,0 13px 0 7px #1a3348,0 18px 15px 11px #18243bd8,inset 0 0 0 6px #2639517a,inset 0 0 48px #0c223a99}
+.night .phase{background:#2d3c64;border-color:#7784a7;color:#e9eaff}
+.night .firefly{opacity:1;box-shadow:0 0 26px 13px #ffc36972}
+.night .stage{border-color:#7185a0}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) 205px}.hand-meta strong{font-size:17px}.page{padding:0 14px}.card{width:76px;min-height:103px}.card img{height:53px}}
+@media(max-width:760px){
+ .page{padding:0 8px}.grid{grid-template-columns:1fr;gap:0}.right{display:none}
+ header{height:59px;gap:5px}.brand{gap:6px}.brand strong{font-size:19px}.brand-icon{width:30px;height:30px;border-radius:8px}.brand small{font-size:8px;letter-spacing:.12em}.modes{gap:4px}.mode{font-size:11px;padding:6px}
+ .status{gap:7px;padding:8px 1px}.status strong{font-size:12px}.phase,.count-top{font-size:10px;padding:4px 6px}.status .hint{display:none}
+ .stage{height:clamp(365px,calc(100svh - 287px),550px);border-radius:13px 13px 8px 8px}
+ .scene{background-position:51% 48%}.felt{width:79%;height:81%;border-width:2px;box-shadow:0 0 0 4px #24484a,0 0 0 5px #9aae8e,0 8px 0 5px #214143,0 12px 13px 7px #182e34b9,inset 0 0 0 5px #12384077,inset 0 0 33px #0c282899}
+ .seat{left:var(--mx,var(--x));top:var(--my,var(--y));width:54px;min-height:57px}
+ .badge{width:40px;height:40px;border-width:1px;padding:2px}
+ .name{font-size:10px;padding:2px 4px 3px}.name em{font-size:7px}
+ .chit{width:17px;height:17px;right:-6px;bottom:-2px;font-size:9px}
+ .center h1{font-size:28px;margin:6px 0 10px}.center .eyebrow{font-size:8px}.piles{gap:12px}.piles .stack,.piles .discard{width:29px;height:38px}
+ .piles{font-size:9px}
+ .hand{min-height:auto;display:flex;flex-direction:column;gap:3px;padding:6px 7px;border-radius:8px 8px 12px 12px}
+ .hand-meta{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:2px;flex-wrap:wrap}.hand-meta .eyebrow{font-size:8px}.hand-meta strong{font-size:13px}.hand-meta .scope{display:none}
+ .cards{width:100%;padding:2px 14px 5px}.card{width:min(70px,20vw);min-height:73px;border-radius:7px;padding:2px 2px 4px;border-top-width:3px}.card img{height:40px}.card strong{font-size:10px}.card small{display:none}
+ .actions{display:flex;gap:7px;width:100%}.actions>*{flex:1;min-height:33px;padding:5px 6px}
+ .mobile-feed{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:5px 8px;color:#d8ece8;background:#183140;border:1px solid #416370;border-radius:7px;font-size:10px;gap:8px;width:100%}
+ .mobile-feed span{color:#ffe5a8;white-space:nowrap}
+ .confirm{bottom:6px;font-size:10px;padding:5px 6px;gap:4px}.confirm button{padding:4px 6px;min-height:29px;font-size:10px}
+ .parked{left:var(--pmx);top:var(--pmy)}.parked .card{width:43px;min-height:49px;padding:2px}.parked .card img{height:27px}.parked .card strong{font-size:8px}.parked label{font-size:7px}
+ footer{padding:5px 1px;font-size:9px}
+}
+@media(max-width:350px){.brand strong{font-size:16px}.mode{font-size:10px;padding:5px}.brand small{display:none}.center h1{font-size:24px}.badge{width:36px;height:36px}.seat{width:48px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+<style>
+#openingButton{color:#f4d8ff}
+.opening .stage .center,.opening .hand,.opening .right{display:none}.opening .status{min-height:43px}
+.opening .grid{grid-template-columns:1fr}.opening .stage{height:clamp(474px,65vh,655px)}
+.opening .seat{width:90px;transition:filter .2s}.opening .seat:focus-visible{outline-offset:4px}
+.opening .seat[data-current=true] .badge{background:#173d44;border-color:#a8d2be;box-shadow:0 4px 0 #102c36,0 6px 12px #0f29347f}
+.opening .seat[data-current=true] .name{background:#173340;color:#effbf8;border-color:#739b98}
+.opening .seat[data-current=true] .name em{color:var(--gold)}
+.opening[data-view=witch][data-step=pick] .seat:hover .badge,.opening .seat.chosen .badge{border-color:#f7b7ff;box-shadow:0 0 0 3px #e197ff77,0 0 20px #e4abff85}
+.opening .seat.chosen .name{border-color:#f7b7ff}
+.opening[data-step=revealed] .scene{filter:brightness(.93) saturate(.89) sepia(.18)}
+.opening[data-step=revealed] .shade{background:linear-gradient(150deg,#ffcb7d65,#bba8e04d 51%,#4f6c7a55)}
+.opening[data-step=revealed] .felt{background:radial-gradient(ellipse at 47% 33%,#487b79,#345b66 61%,#253e54);border-color:#cdb891}
+.cat-center{position:absolute;top:48%;left:50%;translate:-50% -50%;z-index:1;text-align:center;width:min(52%,440px);color:#f6e6ff;pointer-events:none}
+.cat-center .eyebrow{color:#ebc8fd}.cat-center h2{font:700 clamp(26px,4.1vw,59px)/1 Fraunces,Georgia,serif;margin:7px 0 10px;color:#fff2d3;text-shadow:0 2px 4px #142440a0}
+.cat-center p{margin:0 auto;max-width:246px;color:#d3e2ed;font-size:13px;line-height:1.35}
+.cat-rune{display:grid;place-items:center;margin:auto auto 12px;width:62px;height:62px;border-radius:50%;border:1px solid #e9baff73;color:#f2c7ff;background:radial-gradient(ellipse,#a174c574,#43345f55);box-shadow:0 0 27px #bb8bd14b}
+.cat-controls{display:grid;grid-template-columns:auto minmax(170px,1fr) auto;gap:12px;align-items:center;min-height:103px;border:1px solid #526577;border-radius:8px 8px 14px 14px;background:linear-gradient(145deg,#29314b,#182c40);padding:12px 15px}
+.cat-text{display:grid;gap:2px}.cat-text strong{font:700 22px/1.1 Fraunces,Georgia,serif;color:#fef0d4}.cat-text small{font-size:11px;color:#c6dceb}
+.cat-switch,.cat-actions{display:flex;gap:6px;flex-wrap:wrap}.cat-actions{justify-content:flex-end}
+.cat-switch button[aria-pressed=true]{color:#ffe0ff;background:#483757;border-color:#b586bc}
+.cat-private{display:block;max-width:max-content;border-radius:6px;font-size:10px;font-weight:700;padding:4px 7px;letter-spacing:.06em;color:#f5ccff;background:#543559;text-transform:uppercase}
+.cat-public{color:#e6eed4;background:#2c5157}
+.cat-marker{position:absolute;z-index:6;left:var(--cx);top:var(--cy);width:106px;text-align:center;translate:-50% -50%;pointer-events:none;color:#ead6ff}
+.cat-orbit{position:relative;width:82px;height:82px;margin:auto;isolation:isolate}
+.cat-aura,.cat-echo,.cat-smoke{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.cat-aura{background:radial-gradient(ellipse,#d0a8fa92,#8f66c55b 43%,#7956ed00 68%);filter:blur(2px);transform:scale(1.35);z-index:-2}
+.cat-echo{border:1.5px solid #f4baff;box-shadow:0 0 16px #e8a9ff;inset:9%;opacity:0;z-index:-1}
+.cat-smoke{background:radial-gradient(ellipse at 30% 63%,#ac83f3a8 0%,transparent 52%),radial-gradient(ellipse at 70% 51%,#f4a8edb5,transparent 59%),radial-gradient(ellipse at 50% 30%,#8b90ffa3,transparent 62%);z-index:-1;opacity:0;filter:blur(6px)}
+.cat-drawing{width:72px;height:72px;margin:5px auto 0;overflow:visible;filter:drop-shadow(0 0 5px #1b1530);color:#eda9fa}
+.cat-orbit .spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffd9ff;box-shadow:0 0 8px 2px #d7a5fd;left:50%;top:50%;opacity:0}
+.cat-tag{display:inline-block;white-space:nowrap;padding:4px 7px;background:#35284f;color:#ffe5ff;border:1px solid #c99ad3;border-radius:99px;font-size:10px;font-weight:700;box-shadow:0 3px 9px #182830a8}
+.cat-marker.previewing .cat-tag{border-style:dashed}.cat-marker.previewing .cat-drawing{opacity:.7}
+.cat-marker.play .cat-drawing{animation:cat-arrive 920ms cubic-bezier(.15,.7,.27,1) both}
+.cat-marker.play .cat-echo{animation:cat-ring 1100ms ease-out both}
+.cat-marker.play .cat-smoke{animation:cat-smoke 1450ms ease-out both}
+.cat-marker.play .spark{animation:cat-spark 950ms ease-out both;animation-delay:var(--wait,0ms)}
+.cat-marker.play .cat-tag{animation:cat-tag 660ms 380ms ease-out both}
+@keyframes cat-arrive{0%,19%{opacity:0;transform:translateY(9px) scale(.29)}49%{opacity:1;transform:translateY(-19px) scale(1.28) rotate(-8deg)}78%{transform:translateY(3px) scale(.96) rotate(2deg)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes cat-ring{0%{opacity:0;transform:scale(.25)}24%{opacity:.92}100%{opacity:0;transform:scale(1.9)}}
+@keyframes cat-smoke{0%{opacity:0;transform:scale(.4) rotate(-12deg)}20%{opacity:.96}75%{opacity:.77}100%{opacity:0;transform:scale(2.1) translateY(-14px) rotate(13deg)}}
+@keyframes cat-spark{0%{opacity:0;transform:scale(.3)}30%{opacity:1}100%{opacity:0;transform:translate(var(--sx),var(--sy)) scale(.2)}}
+@keyframes cat-tag{0%{opacity:0;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){
+ #openingButton{font-size:10px;padding:5px}
+ .opening .stage{height:clamp(360px,calc(100svh - 234px),560px)}
+ .opening .seat{width:54px}
+ .cat-center{width:49%}.cat-center h2{font-size:26px}.cat-center p{font-size:11px}.cat-rune{width:43px;height:43px;margin-bottom:7px}.cat-rune svg{width:28px;height:28px}
+ .cat-controls{grid-template-columns:1fr;gap:6px;min-height:0;padding:7px 8px}.cat-text strong{font-size:15px}.cat-text small{font-size:10px}
+ .cat-switch,.cat-actions{gap:5px}.cat-actions{justify-content:stretch}.cat-actions button{flex:1}.cat-actions button,.cat-switch button{min-height:30px;padding:5px 7px;font-size:10px}
+ .cat-marker{left:var(--cmx);top:var(--cmy);width:76px}
+ .cat-tag{font-size:8px;padding:2px 4px}.cat-orbit{width:59px;height:59px}.cat-drawing{width:50px;height:50px}
+}
+@media(max-width:390px){.brand strong{font-size:16px}.brand-icon{width:24px;height:24px}.brand small{font-size:7px}.mode{font-size:10px;padding:5px}.modes{gap:3px}}
+@media(prefers-reduced-motion:reduce){.cat-marker.play *{animation:none!important}}
+</style>
+<style>
+.opening .seat.first-holder .badge{border-color:#ffe29c;box-shadow:0 0 0 3px #e9c38a74,0 0 19px #ffd69972}
+.opening .seat.first-holder .name{border-color:#e7bf86;color:#ffefc4}
+</style>
+<style>
+.tryal-tally{display:flex;align-items:center;justify-content:center;gap:3px;border-radius:4px;border:1px solid #4b7878;background:#183543;color:#d7eeec;font-size:9px;font-weight:700;padding:1px 4px;margin-top:3px;line-height:1.12;white-space:nowrap;box-shadow:0 2px 4px #182b3747}
+.tryal-tally .up{color:#f5de9a}.tryal-tally .down{color:#d9c9f1}
+#tryalOwner .eyebrow{letter-spacing:.11em}
+#tryalPanel{gap:11px;padding:12px}
+.tryal-top{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:1px}
+.tryal-top button{padding:4px 7px;border:1px solid #699393;border-radius:7px;background:#204551;color:#ffe7b6;font-size:11px;min-height:27px}
+.tryal-name{display:flex;align-items:center;gap:8px}.tryal-name img{height:44px;width:44px;margin:0;flex:0 0 44px;border:2px solid #b5d3bc;border-radius:50%;object-fit:cover}
+.tryal-name p{font-size:11px;color:#c5e2e2;margin:3px 0 0}.tryal-name strong{font:700 25px/1 Fraunces,Georgia,serif;color:#fff0c7}
+.tryal-extras{display:flex;flex-wrap:wrap;gap:4px}.tryal-extras span{display:inline-block;padding:3px 7px;border-radius:99px;background:#204651;border:1px solid #5a868b;color:#f0f9f6;font-size:10px;white-space:nowrap}
+.tryal-section{display:grid;gap:6px;border-top:1px solid #58747c;padding-top:8px}
+.tryal-section h3{font:bold 11px/1.2 DM,system-ui,sans-serif;margin:0;color:#ffe9b5}
+.tryal-section p,.tryal-foot{margin:0;color:#c5dada;font-size:10px;line-height:1.35}
+.tryals-visible{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tryal-face{display:grid;justify-items:center;align-content:center;gap:4px;min-height:75px;text-align:center;background:linear-gradient(160deg,#fff6dd,#dcefe4);border:2px solid #a5bca0;border-radius:7px;padding:2px;color:#183743;box-shadow:0 2px 0 #586f75}
+.tryal-face i{font-size:19px;color:#326958;font-style:normal;line-height:1}.tryal-face b{font-size:9px;line-height:1.05}.tryal-face small{font-size:7px;font-weight:bold;letter-spacing:.06em}
+.tryal-face.down{color:#eddef9;background:repeating-linear-gradient(140deg,#5a4e7b 0px,#5a4e7b 2px,#46375f 2px,#46375f 10px);border-color:#a58bb6;box-shadow:inset 0 0 0 3px #372e50,0 2px #2b293d}.tryal-face.down i{color:#ffe0fa}
+.face-up-witch{background:#eedbf3;border-color:#cb9ac6;color:#5f315e}
+.tryal-publicCards{display:flex;flex-wrap:wrap;gap:5px}
+.tryal-chip{font-weight:700;display:flex;align-items:center;gap:4px;background:#1c3d55;border:1px solid #6397b0;border-radius:6px;padding:3px 5px;font-size:10px;color:#e1f2f9}
+.tryal-chip.cat{background:#47365c;border-color:#a386b3}.tryal-chip img{height:21px;width:21px;border-radius:3px;object-fit:cover}
+.seat{-webkit-tap-highlight-color:transparent}.seat.inspected .badge{border-color:#bfead9;box-shadow:0 0 0 3px #91dabd7a,0 0 16px #9ff0ba70}
+#tryalSheet{padding:0;width:min(100%,430px);max-width:100%;margin:auto auto 0;border-radius:18px 18px 0 0;background:#112d41;max-height:min(70svh,530px)}
+#tryalSheet::backdrop{background:#102a4256}
+#tryalSheet .panel{border:0;border-radius:0;gap:10px;padding:12px 14px 14px}
+#tryalSheet .tryal-face{min-height:67px}.sheet-handle{margin:4px auto 0;width:32px;height:4px;border-radius:4px;background:#7da0a0}
+@media(max-width:760px){.tryal-tally{font-size:8px;margin-top:2px;padding:1px 3px}.seat .name{line-height:1}.seat:has(.tryal-tally){min-height:65px}}
+</style>
+
+<style>
+.room-preview{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;margin:0 0 6px;border:1px solid #395965;border-radius:8px;background:#153340;color:#e8f5f3;font-size:11px}
+.room-preview label{display:flex;align-items:center;gap:6px}.room-preview select{color:#e8f5f3;background:#204653;border:1px solid #6f9c9d;border-radius:5px;font:inherit;padding:3px 5px;min-height:28px}
+.room-preview strong{color:#ffe29c;white-space:nowrap}
+.ability-preview{border:1px solid #62968f;border-radius:8px;background:linear-gradient(145deg,#255253,#1a3c50);padding:7px;display:grid;gap:3px}
+.ability-preview .eyebrow{font-size:8px;letter-spacing:.1em;color:#9ee5ce}.ability-preview strong{color:#ffedc7;font-size:13px}.ability-preview p{font:11px/1.3 DM,system-ui,sans-serif;color:#e3f4f2;margin:0}
+.ability-preview small{font-size:9px;color:#c3ddd8}.ability-preview small b{color:#ffe5a3}
+@media (max-width:760px){.room-preview{padding:5px 6px;font-size:10px;gap:4px}.room-preview label{gap:3px}.room-preview select{min-height:26px}.room-preview .scope{display:none}#tryalSheet{max-height:76svh}}
+</style><style>
+.compact-hand{display:grid;grid-template-columns:minmax(105px,148px) minmax(0,1fr) minmax(106px,137px);padding:6px 14px 9px;min-height:125px;column-gap:8px;align-items:center}
+.compact-hand .hand-meta,.right .panel:has(.own-row){display:none}
+.seat-widget{justify-self:start;align-self:center;min-width:0;display:grid;gap:5px;justify-items:start}
+.plain-counts{font-size:11px;color:#ddede7;font-weight:700;white-space:nowrap;padding-left:1px}
+.plain-counts .separator{margin:0 3px;color:#a9c0b7}
+.wood-widget{display:flex;align-items:center;gap:3px}
+.wood-portrait{display:block;position:relative;isolation:isolate;width:61px;height:63px;border-radius:12px;background:
+ linear-gradient(155deg,#f3c081 0%,#b7804b 22%,#765237 54%,#ab754a 77%,#dbab68 100%);
+ border:1px solid #513728;box-shadow:0 2px 0 #18273a,inset 0 0 0 2px #b08258,inset 0 0 0 3px #f2c47c7f,0 3px 10px #08191da0}
+.wood-portrait img{display:block;width:49px;height:51px;object-fit:cover;margin:auto;border-radius:8px;border:1px solid #502f26;box-shadow:0 0 0 1px #754b34}
+.wood-detail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.skill-group{position:relative}
+.skill-icon{width:44px;height:44px;display:grid;place-items:center;color:#ffe7a0;border-radius:50%;position:relative}
+.skill-icon::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid #c5a06f;background:radial-gradient(ellipse at 36% 30%,#675440,#273b3e 75%);box-shadow:inset 0 0 0 2px #1c34455e,0 2px 4px #101f30ae}
+.skill-icon .lantern-svg{width:18px;height:22px;z-index:1;position:relative}
+.skill-icon .wick{fill:#e9b779}
+.skill-icon[data-state=ready]::before{border-color:#ffdc9a;box-shadow:0 0 12px #ffca6bb0,inset 0 0 6px #f8c47688}
+.skill-icon[data-state=ready] .wick{fill:#fff0ab}.skill-icon[data-state=ready] .lantern-svg{filter:drop-shadow(0 0 3px #ffe1a5)}
+.skill-icon[data-state=spent]::before{border-color:#77949d;background:#223746;box-shadow:none}
+.skill-icon[data-state=spent] .lantern-svg{opacity:.55}.skill-icon[data-state=spent] .wick{fill:#8fa4a5}
+.skill-tip{display:none;position:absolute;z-index:20;bottom:calc(100% + 6px);left:-48px;width:min(224px,calc(100vw - 110px));
+ padding:8px 9px;color:#f5efe0;border:1px solid #ab9a75;border-radius:8px;background:#1a3140;box-shadow:0 5px 13px #092336c4;pointer-events:none}
+.skill-tip strong{display:block;font-size:12px;color:#ffe5aa}.skill-tip small{display:block;margin-top:3px;color:#c8e2e2;font-size:10px}.skill-tip span{display:block;margin-top:4px;font-size:11px;line-height:1.3}
+.skill-icon:focus-visible + .skill-tip{display:block}
+@media(hover:hover){.skill-group:hover .skill-tip{display:block}}
+.skill-group[data-tip-dismissed=true] .skill-tip{display:none!important}
+.compact-hand .cards{min-width:0;padding-block:3px 7px}.compact-hand .actions{justify-self:end}
+.compact-hand .cards[data-many=true] .in-hand+.in-hand{margin-left:-8px}
+#compactLanternPanel .lantern-svg{display:block;width:61px;height:71px;filter:drop-shadow(0 0 8px #edbb64b0);margin:3px auto 7px}
+#compactLanternPanel .ability-flag{font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#eed197;font-size:10px}
+.skill-feedback{position:absolute;left:6px;bottom:100%;translate:0 -5px;z-index:8;max-width:90%;color:#fff0ca;background:#1e3948;
+ padding:4px 7px;font-size:10px;border:1px solid #b9a477;border-radius:7px;pointer-events:none}
+.night .wood-portrait{filter:saturate(.83)}
+@media(min-width:761px){.stage:not(.opening .stage){height:clamp(412px,calc(100svh - 350px),620px)}}
+@media(max-width:1000px) and (min-width:761px){.compact-hand{grid-template-columns:110px minmax(0,1fr) 106px;padding-inline:9px}}
+@media(max-width:760px){
+ .stage:not(.opening .stage){height:clamp(345px,calc(100svh - 298px),552px)}
+ .compact-hand{grid-template-columns:93px minmax(0,1fr);grid-template-rows:auto auto auto;min-height:0;gap:2px 3px;padding:5px 6px}
+ .seat-widget{grid-column:1;grid-row:1;gap:2px}
+ .plain-counts{font-size:9px;letter-spacing:-.01em}.plain-counts .separator{margin:0 1px}
+ .wood-widget{gap:0}.wood-portrait{width:46px;height:49px;border-radius:9px}.wood-portrait img{width:36px;height:38px;border-radius:6px}
+ .skill-icon{width:44px;height:44px;margin-left:-1px}.skill-icon::before{inset:8px}.skill-icon .lantern-svg{width:17px;height:20px}
+ .compact-hand .cards{grid-column:2;grid-row:1;width:100%;padding:2px 6px 5px;min-height:0}
+ .compact-hand .cards .card{width:min(65px,calc((100% + 10px) / var(--cards,4)));flex:0 1 auto;min-width:0;min-height:65px}
+ .compact-hand .cards .card img{height:35px}.compact-hand .cards .card strong{font-size:clamp(8px,2.2vw,10px)}
+ .compact-hand .cards[data-many=true] .in-hand+.in-hand{margin-left:-4px}
+ .compact-hand .actions{grid-column:1/-1;grid-row:2}.compact-hand .mobile-feed{grid-column:1/-1;grid-row:3}
+ .room-preview{margin-bottom:4px;padding:4px 6px}.room-preview select{min-height:24px}
+}
+@media(max-width:760px) and (max-height:710px){.stage:not(.opening .stage) .seat:has(.tryal-tally){min-height:60px}.stage:not(.opening .stage) .badge{width:36px;height:36px}.stage:not(.opening .stage) .tryal-tally{padding-block:0}}
+</style>
+<style>
+/* Use the existing vertical space beside the fan. The visible skill ring stays 30px. */
+.compact-hand .wood-portrait{width:88px;height:97px;border-radius:14px;background:
+ linear-gradient(158deg,#ecc195 0%,#ba8353 23%,#765039 54%,#a97148 79%,#d6a667);
+ box-shadow:0 2px 0 #18273a,inset 0 0 0 2px #ae794e,inset 0 0 0 4px #f0bc7a6a,0 4px 10px #08191da0}
+.compact-hand .wood-portrait img{width:72px;height:81px;border-radius:9px;border:1px solid #62422d;box-shadow:0 0 0 1px #aa7953}
+.compact-hand .plain-counts{padding-left:1px}
+@media(min-width:761px) and (max-width:1000px){
+ .compact-hand{grid-template-columns:122px minmax(0,1fr) 105px}
+ .compact-hand .wood-portrait{width:73px;height:82px}
+ .compact-hand .wood-portrait img{width:60px;height:69px}
+}
+@media(max-width:760px){
+ .compact-hand{grid-template-columns:108px minmax(0,1fr)}
+ .compact-hand .wood-portrait{width:62px;height:70px;border-radius:10px}
+ .compact-hand .wood-portrait img{width:50px;height:58px;border-radius:6px}
+ .compact-hand .wood-widget{gap:1px}
+ .stage:not(.opening .stage){height:clamp(345px,calc(100svh - 317px),552px)}
+}
+@media(max-width:370px){
+ .compact-hand{grid-template-columns:100px minmax(0,1fr)}
+ .compact-hand .wood-portrait{width:56px;height:63px}
+ .compact-hand .wood-portrait img{width:46px;height:53px}
+ .compact-hand .wood-widget{gap:0}
+}
+</style>
+<style>
+.public-markers{position:absolute;inset:0;pointer-events:none;z-index:3}
+.public-marker-group{position:absolute;display:grid;grid-template-columns:repeat(var(--lanes),27px);gap:4px;justify-content:start;transform:translate(var(--shift,-50%),-50%);pointer-events:none}
+.public-card-symbol{position:relative;display:grid;place-items:center;width:27px;height:29px;pointer-events:auto;isolation:isolate;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:#d9f9ff;border-radius:50%}
+.public-card-symbol::before{content:"";position:absolute;inset:1px;border-radius:50%;background:linear-gradient(150deg,#3b6b88,#23475e);border:1px solid #a5d8e6;box-shadow:0 2px 4px #102539a3;z-index:-1}
+.public-card-symbol[data-tone=red]{color:#ffe4c7}.public-card-symbol[data-tone=red]::before{background:linear-gradient(145deg,#995866,#51374e);border-color:#edb79d}
+.public-card-symbol[data-tone=violet]{color:#ffdbff}.public-card-symbol[data-tone=violet]::before{background:linear-gradient(150deg,#6c518e,#3d3459);border-color:#e5b9f0}
+.public-card-symbol:hover::before,.public-card-symbol:focus-visible::before{box-shadow:0 0 0 2px #ffe3a9,0 3px 8px #142640b9}
+.public-card-symbol svg{width:16px;height:16px;pointer-events:none}
+.symbol-stack{position:absolute;right:-4px;bottom:-1px;padding:0 3px;border-radius:8px;background:#412d3e;color:#fff1d3;border:1px solid #dfae92;font-size:8px;font-weight:700;line-height:1.35;pointer-events:none}
+.symbol-tooltip{position:fixed;z-index:30;background:#172e43;border:1px solid #b3c7d0;border-radius:8px;padding:7px 9px;width:212px;max-width:calc(100vw - 14px);
+ color:#edfaff;pointer-events:none;box-shadow:0 6px 13px #0b253589;font-size:11px}
+.symbol-tooltip strong{color:#ffe7a9;display:block;font-size:13px}.symbol-tooltip small{color:#b6d8e1;display:block;margin:2px 0 3px;font-size:10px}
+.card-symbol-details .symbol-picture{display:grid;place-items:center;width:53px;height:53px;color:#ffe8b5;border:1px solid #c7a695;
+ border-radius:50%;margin:6px auto;background:radial-gradient(ellipse,#6b4e70,#293958)}
+.symbol-picture svg{width:35px;height:35px}
+.card-symbol-details .symbol-owner{font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#afe8d7}
+.symbol-preview-note{font-size:9px!important;letter-spacing:.12em;margin-bottom:0;color:#aececa!important}
+@media(max-width:760px){.public-marker-group{grid-template-columns:repeat(var(--lanes),25px);gap:3px}.public-card-symbol{width:25px;height:27px}.public-card-symbol::before{inset:1px}.public-card-symbol svg{width:14px;height:14px}}
+</style>
+<style>@media(max-width:760px){.symbol-preview-note{display:none}.center .eyebrow{letter-spacing:.12em}}</style>
+<style>
+.card-leaders{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;color:#c3e6e3}
+.card-leaders line{stroke:currentColor;stroke-width:1;stroke-opacity:.53;stroke-dasharray:2 4;stroke-linecap:round}
+.public-card-symbol[data-tone=teal]{color:#e7ffeb}
+.public-card-symbol[data-tone=teal]::before{background:linear-gradient(150deg,#456b74,#254749);border-color:#b8ecdd}
+.symbol-pair{position:absolute;right:-3px;bottom:0;background:#d0eff0;color:#244b56;border:1px solid #246366;
+ padding:0 3px;border-radius:5px;font-size:8px;font-weight:700;line-height:1.35;pointer-events:none}
+</style>
+<style>
+.public-card-symbol[data-tone=green]{color:#e9fce6}
+.public-card-symbol[data-tone=green]::before{background:linear-gradient(150deg,#5c7046,#304932);border-color:#c8daa0}
+</style>
+<style>
+/* Only the painted badge shrinks. The existing 25–27×27–29px hit box stays intact. */
+.public-card-symbol::before{inset:3px}
+.public-card-symbol svg{width:13px;height:13px}
+.symbol-pair{right:-1px;bottom:1px;font-size:7px;padding:0 2px}
+@media(max-width:760px){.public-card-symbol::before{inset:3.5px}.public-card-symbol svg{width:11px;height:11px}}
+</style>
+<style>
+.guide-entry{display:inline-flex;align-items:center;gap:6px;background:#204350;color:#ffe6b4;border:1px solid #729996;border-radius:8px;padding:4px 8px;min-height:33px;font-size:11px;font-weight:700;white-space:nowrap}
+.guide-entry svg{width:19px;height:19px}.guide-entry:hover{background:#345350}
+#fieldGuide{margin:auto 20px auto auto;width:min(456px,calc(100vw - 24px));max-width:none;max-height:88dvh;padding:0;overflow:hidden}
+#fieldGuide::backdrop{background:#051e3877}
+.guide-panel{display:flex;flex-direction:column;max-height:88dvh;min-height:0}
+.guide-top{display:grid;gap:8px;padding:13px 14px 11px;background:#1b4352;border-bottom:1px solid #648788}
+.guide-heading{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.guide-heading .eyebrow{color:#9ddacd}
+.guide-heading h2{margin:3px 0 0;color:#fff0c9;font-size:25px}
+.guide-heading button{min-width:44px}
+.guide-context{margin:0!important;font-size:11px;color:#bcdde2!important}
+.guide-search{display:grid;gap:3px;color:#dbeeea;font-size:11px;font-weight:700}
+.guide-search input{border:1px solid #86aca9;border-radius:7px;padding:6px 8px;min-height:34px;background:#102f42;color:#f3fafa;font:inherit}
+.guide-search input::placeholder{color:#a8c8cd}
+.guide-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.guide-filter{min-height:30px;border:1px solid #698d94;border-radius:99px;padding:4px 9px;background:#214452;color:#d8ebea;font-size:11px;font-weight:700}
+.guide-filter[aria-pressed=true]{background:#ffe1a0;color:#223744;border-color:#ffe1a0}
+.guide-results{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:8px 13px 14px}
+.guide-results-count{margin:0 0 5px!important;font-size:10px;color:#a9d1d3!important}
+.guide-item{display:grid;grid-template-columns:44px 1fr;align-items:start;gap:8px;padding:8px;border:1px solid #426878;
+ margin:0 0 5px;border-radius:8px;background:#1a3d51}
+.guide-item>.guide-art{width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #8ca6a2;display:grid;place-items:center;
+ background:#273e5b;flex:none;margin:0;color:#ffe5ac}
+.guide-item .guide-art svg{width:21px;height:21px}
+.guide-item h3{font:700 14px/1.05 DM,system-ui,sans-serif;margin:0;color:#ffeecc}
+.guide-item .guide-tag{display:block;font-size:9px;color:#c1dedc;margin:2px 0;font-weight:700;letter-spacing:.04em}
+.guide-item .guide-effect{font-size:11px;line-height:1.35;color:#e5f4f6;margin:0}
+.guide-item[data-family=red]{border-color:#976573}.guide-item[data-family=blue]{border-color:#6098b0}.guide-item[data-family=green]{border-color:#719a7c}
+.deck-action,.deck-end{display:none}
+@media(max-width:760px){
+ .guide-entry{padding:4px 6px;min-height:31px;min-width:33px;justify-content:center}
+ .guide-entry span{display:none}.status .count-top{margin-left:auto}
+ #fieldGuide{width:min(100%,520px);max-height:83dvh;margin:auto auto 0;border-radius:16px 16px 0 0}
+ .guide-panel{max-height:83dvh}.guide-top{padding:10px 10px 8px;gap:5px}.guide-results{padding:7px 8px 8px}
+ .guide-heading h2{font-size:22px}.guide-tabs{gap:3px}.guide-filter{font-size:10px}
+ .phone-table-actions .compact-hand .actions{display:none}
+ .phone-table-actions .compact-hand .mobile-feed{grid-row:2}
+ .phone-table-actions .center .piles .original-draw{display:none}
+ .phone-table-actions .center .piles{align-items:end;pointer-events:none}
+ .deck-action{display:grid;grid-template-rows:auto 13px;justify-items:center;gap:4px;pointer-events:auto;border-radius:6px;min-width:49px;
+ font-size:9px;padding:1px 2px;color:#e6f4e7}
+ .deck-action .stack{margin:auto}
+ .deck-action:not(:disabled) .stack{border-color:#ffeab1;box-shadow:2px 2px #2f4c58,3px 4px #ffe498,0 2px 12px #f1c77670;filter:brightness(1.15)}
+ .deck-action:not(:disabled) .deck-caption{color:#ffe3a2;font-weight:700}
+ .deck-action:disabled{opacity:.88;pointer-events:none}
+ .deck-end{display:grid;place-items:center;padding:4px 8px;min-height:33px;font-size:10px;pointer-events:auto;
+ border:1px solid #fae2a7;border-radius:99px;background:#ffe098;color:#283931;margin-top:6px;font-weight:700}
+ .center.deck-editing .deck-end{margin-top:4px}
+ .draw-confirm-text{font-size:13px!important}
+}
+@media(max-width:340px){.guide-entry{min-width:28px;min-height:27px;padding-inline:4px}.guide-entry svg{width:16px;height:16px}}
+</style>
+<style>
+.guide-top{height:auto;flex:none}
+.tryal-tally .hand-total{color:#bfe7f5}.tryal-tally .hand-glyph{font-size:.94em;font-weight:400}
+.tryal-tally .tally-sep{color:#90b8bb}
+@media(max-width:760px){.tryal-tally{gap:2px;letter-spacing:-.025em}}
+</style>
+<style>
+.watch-short{display:none}
+@media(max-width:390px){.watch-long{display:none}.watch-short{display:inline}}
+</style>
+<style>
+.seat-skills-layer{position:absolute;inset:0;z-index:4;pointer-events:none}
+.seat-skill{position:absolute;translate:-50% -50%;width:27px;height:28px;display:grid;place-items:center;border-radius:50%;isolation:isolate;
+ pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:#fff0b7}
+.seat-skill::before{content:"";position:absolute;inset:3px;border-radius:50%;z-index:-1;
+ border:1px solid #d4b675;background:radial-gradient(ellipse at 32% 23%,#6c6450,#304044 76%);box-shadow:0 2px 4px #13283c96}
+.seat-skill svg{width:12px;height:12px;pointer-events:none}
+.seat-skill:hover::before,.seat-skill:focus-visible::before{outline:2px solid #ffe7a8;outline-offset:1px;background:#4f634a}
+.seat-skill[data-spent=true]::before{border-color:#8a9a9e;background:#2b3c45}
+.seat-skill[data-spent=true] svg{opacity:.58}
+.skill-budget,.hud-budget{position:absolute;z-index:1;right:-1px;bottom:-1px;color:#fff0d0;background:#263b40;border:1px solid #bba477;
+ border-radius:8px;padding:0 3px;font-size:8px;line-height:1.25;font-weight:700;pointer-events:none}
+.skill-budget[data-empty=true],.hud-budget[data-empty=true]{background:#2d3f4b;border-color:#6d8593;color:#b6c5c6}
+.hud-budget{right:0;bottom:1px;font-size:9px;padding:1px 4px}
+.wood-widget #skillGroup{margin-right:2px}
+.wood-widget .skill-tip{left:0}
+.ability-tooltip{position:fixed;z-index:31;width:214px;max-width:calc(100vw - 14px);padding:7px 9px;background:#173446;
+ color:#eaf5f1;border:1px solid #b99d70;border-radius:9px;font-size:11px;box-shadow:0 4px 14px #0b223cb2;pointer-events:none}
+.ability-tooltip strong{display:block;color:#ffecb8;font-size:13px}.ability-tooltip small{display:block;color:#a9d9cd;font-size:10px;margin:2px 0 3px}
+.ability-details .ability-sign{display:grid;place-items:center;width:55px;height:55px;background:#334b52;color:#ffe4a3;border:1px solid #b39c6e;border-radius:50%;margin:4px auto 9px}
+.ability-sign svg{width:30px;height:30px}.ability-details .ability-meta{letter-spacing:.05em;color:#b8e5d4;font-size:10px;font-weight:700}
+.ability-details .ability-balance{display:inline-block;padding:3px 6px;color:#ffe3a5;border:1px solid #9b946e;border-radius:7px;font-size:11px;font-weight:700}
+@media(max-width:760px){
+ .stage:not(.opening .stage) .seat{left:clamp(51px,var(--mx,var(--x)),calc(100% - 31px))}
+ .seat-skill{width:24px;height:25px}.seat-skill::before{inset:3px}.seat-skill svg{width:11px;height:11px}
+ .skill-budget{font-size:7px;right:-1px;bottom:-1px}.hud-budget{font-size:8px;right:0;bottom:2px}
+}
+</style>
+<style>@media(max-width:370px){.stage:not(.opening .stage) #seats .seat[data-seat="Rowan"]{margin-left:7px}}</style>
+<style>
+/* The badge itself confirms use; keep the spoken status from covering counters. */
+#compactFeedback:not([hidden]){width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0;border:0}
+</style>
+<style>
+/* Matching corner badges: number on the right, skill on the left. */
+#seats .seat .chit{bottom:1px}
+.seat-skill{width:28px;height:28px}
+.seat-skill::before{inset:auto;width:var(--paint-size,22px);height:var(--paint-size,22px);left:50%;top:50%;translate:-50% -50%}
+.seat-skill .skill-budget{right:calc(50% + var(--paint-size,22px)/2 - 4px);bottom:0;padding:0 2px}
+.seat-widget .wood-widget{position:relative;margin-left:8px}
+.seat-widget .plain-counts{padding-left:9px}
+.wood-widget #skillGroup{position:absolute;left:-17px;bottom:-9px;z-index:2;margin:0}
+.wood-widget .skill-tip{left:2px}
+@media(max-width:760px){
+ .seat-skill{width:27px;height:27px}
+ .seat-skill::before{inset:auto;left:50%;top:50%}
+ .seat-widget .wood-widget{margin-left:6px}
+ .seat-widget .plain-counts{padding-left:7px}
+ .wood-widget #skillGroup{left:-15px;bottom:-9px}
+}
+</style>
+<style>@media(max-width:370px){.stage:not(.opening .stage) #seats .seat:is([data-seat="Moss"],[data-seat="Clover"]){margin-top:5px}}</style>
+<style>
+.pile-inspect{display:grid;justify-items:center;gap:4px;min-width:46px;color:#e4f5ed;pointer-events:auto;
+ padding:1px 3px;font-size:10px;border-radius:6px}
+.pile-inspect,.table-reveal{touch-action:manipulation}
+.pile-inspect .discard{color:#ffe5b2;border-style:solid;background:linear-gradient(130deg,#396071,#28475d)}
+.pile-inspect:hover .discard,.pile-inspect:focus-visible .discard{border-color:#ffe6a0;box-shadow:0 0 7px #f7d48ea0}
+.pile-inspect .discard b{font-size:15px}
+#discardBook{padding:0;width:min(418px,calc(100vw - 22px));max-width:none;max-height:82dvh;margin:auto 18px auto auto}
+#discardBook::backdrop{background:#09223777}
+.discard-content{padding:13px;display:grid;gap:9px}
+.discard-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.discard-title-row h2{margin:4px 0 0;font-size:25px}
+.discard-content #discardTotal{margin:0;color:#fce5b2;font-weight:bold}
+.discard-content .discard-explain{margin:0;color:#b6d5d8;font-size:11px}
+.discard-content ul{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.discard-content li{display:grid;grid-template-columns:34px 1fr auto;gap:7px;align-items:center;
+ border:1px solid #5f8b99;background:#23495e;border-radius:8px;padding:4px 6px;color:#ebf6f6}
+.discard-content li img,.discard-content .pile-sigil{display:grid;place-items:center;width:32px;height:32px;object-fit:cover;
+ border-radius:6px;margin:0;background:#324660;border:1px solid #8099a7;color:#ffdc99}
+.discard-count{font-weight:700;background:#13344b;color:#ffe2a4;border-radius:6px;padding:2px 6px}
+.table-reveal{pointer-events:auto;min-height:31px;margin-top:5px}
+.tryal-choice-preview{display:flex;gap:5px;flex-wrap:wrap;margin:3px 0 8px}
+.tryal-choice-preview button{font-size:11px;min-height:34px}
+@media(max-width:760px){#discardBook{width:min(100%,500px);margin:auto auto 0;border-radius:15px 15px 0 0}
+ .pile-inspect{font-size:9px}.pile-inspect .discard b{font-size:13px}.table-reveal{padding:4px 7px;font-size:10px}}
+</style>
+<div class="page">
+<header>
+ <div class="brand"><div class="brand-icon"><svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2v28M12 6l4-4 4 4M10 27h12m-15-8v-7l9-4 9 4v7l-9 6-9-6Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m16 12 3 5-3 3-3-3z" fill="currentColor"/></svg></div><div><strong>Ashen Hollow</strong><small>Table concept</small></div></div>
+ <nav class="modes" aria-label="Preview modes"><button class="mode" id="day" aria-pressed="true">☀ Day</button><button class="mode" id="night" aria-pressed="false">☾ Night</button><button class="mode" id="watch" aria-pressed="false"><span class="watch-long">Watch turn</span><span class="watch-short">Watch</span></button></nav>
+</header>
+<div class="status" role="status"><span class="phase" id="phase">☀ Day 2</span><strong id="turn">Reed’s turn · You</strong><span class="hint" id="statusHint">Choose a card or draw two and pass.</span><span class="count-top">12 players</span></div>
+<main class="grid">
+ <div class="left">
+  <section class="stage" aria-label="Shared table, twelve seats" id="stage">
+   <div class="scene"></div><div class="shade"></div>
+   <i class="firefly" style="left:5%;top:25%"></i><i class="firefly" style="left:94%;top:70%"></i><i class="firefly" style="left:81%;top:12%"></i><i class="firefly" style="left:20%;top:86%"></i>
+   <div class="felt"><svg class="inlay" viewBox="0 0 320 150" fill="none" aria-hidden="true"><path d="M105 30q-50 30-50 46t50 45m110-91q50 30 50 46t-50 45M66 43q5 15-10 24-10-17 10-24Zm-15 28q10 21 23 21-5-24-23-21Zm13 29q9 18 31 15-14-14-31-15ZM254 43q-5 15 10 24 10-17-10-24Zm15 28q-10 21-23 21 5-24 23-21Zm-13 29q-9 18-31 15 14-14 31-15Z" stroke="currentColor" stroke-width="2"/><path d="m160 10 3 7 7 3-7 3-3 7-3-7-7-3 7-3zm0 109 3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="currentColor"/></svg></div>
+   <div class="center"><span class="eyebrow" id="centerEye">The village gathers</span><h1 id="centerTitle">The Clearing</h1><div class="piles"><div><div class="stack"><svg width="17" height="20" viewBox="0 0 24 26" fill="none"><path d="M12 1 22 7v12l-10 6L2 19V7L12 1zM12 7l5 6-5 6-5-6 5-6z" stroke="currentColor" stroke-width="1.4"/></svg></div><span>Draw deck</span></div><div><div class="discard">◇</div><span>Discard</span></div></div></div>
+   <div id="seats"></div>
+   <div class="parked" id="parked" hidden></div>
+   <div class="confirm" id="confirmBar" hidden><span><strong id="targetLabel"></strong> <span id="delta"></span></span><button class="quiet" id="cancel">Cancel</button><button class="primary" id="confirm">Confirm</button></div>
+  </section>
+  <section class="hand" aria-label="Reed’s private hand">
+   <div class="hand-meta"><span class="eyebrow">Your private hand</span><strong id="handCount">4 cards</strong><small class="scope">Only you see these faces</small></div>
+   <div class="cards" id="hand"></div>
+   <div class="actions"><button class="secondary" id="draw">Draw 2 &amp; pass</button><button class="primary" id="end">End turn</button></div>
+   <button class="mobile-feed" id="mobileFeed" type="button"><b id="mobileMove">Most recent: Pip played Accusation → Fern.</b> <span>Table log ›</span></button>
+  </section>
+ </div>
+ <aside class="right">
+  <section class="panel watch"><span class="eyebrow">Public information</span><h2>Table log</h2><div id="feed"></div></section>
+  <section class="panel"><span class="eyebrow">At a glance</span><div class="legend"><i class="dot gold"></i> Current turn</div><div class="legend"><i class="dot clay"></i> Accusations on a seat</div><div class="legend"><i class="dot"></i> Public character, not allegiance</div><div class="legend">⧉ Hand cards · ↑ Revealed Tryals · ◆ Hidden</div></section>
+  <section class="panel"><span class="eyebrow">Only you</span><h2>Your Tryals</h2><div class="own-row" aria-label="Three face-down Tryals"><span class="tryal">♢</span><span class="tryal">♢</span><span class="tryal">♢</span></div><span class="private-note">No one else sees the face of these cards until they’re revealed.</span></section>
+ </aside>
+</main>
+<footer><span>DESIGN PROTOTYPE · SIMULATED TABLE</span><span>No live multiplayer</span></footer>
+</div>
+<dialog class="dialog" id="dialog" aria-labelledby="dialogTitle"><h2 id="dialogTitle">Card</h2><div id="dialogInfo"></div><div class="buttons"><button class="primary" id="pick" hidden>Choose a seat</button><button class="quiet" id="close">Close</button></div></dialog>
+<script>
+const assets={"Rowan.webp":"assets/rowan.webp","card-Curse.webp":"assets/card-curse.webp","Alder.webp":"assets/alder.webp","Reed.webp":"assets/reed.webp","Black Cat.webp":"assets/black-cat.webp","Pip.webp":"assets/pip.webp","Sorrel.webp":"assets/sorrel.webp","Sage.webp":"assets/sage.webp","card-Robbery.webp":"assets/card-robbery.webp","card-Alibi.webp":"assets/card-alibi.webp","card-Evidence.webp":"assets/card-evidence.webp","card-Asylum.webp":"assets/card-asylum.webp","Hazel.webp":"assets/hazel.webp","Willow.webp":"assets/willow.webp","Clover.webp":"assets/clover.webp","card-Accusation.webp":"assets/card-accusation.webp","Fern.webp":"assets/fern.webp","Juniper.webp":"assets/juniper.webp","card-Scapegoat.webp":"assets/card-scapegoat.webp","Ash.webp":"assets/ash.webp","card-Piety.webp":"assets/card-piety.webp","Thistle.webp":"assets/thistle.webp","Moss.webp":"assets/moss.webp","Bramble.webp":"assets/bramble.webp","card-Witness.webp":"assets/card-witness.webp"};
+const players=[
+ ['Reed','Lanternwright',50,87,50,91,0],
+ ['Moss','Millkeeper',31,86,29,85,1],
+ ['Willow','Ferrykeeper',17,72,13,72,0],
+ ['Sage','Midwife',11,51,10,53,2],
+ ['Fern','Apothecary',17,30,13,34,4],
+ ['Juniper','Storyteller',31,15,29,17,0],
+ ['Rowan','Courier',50,10,50,9,3],
+ ['Hazel','Seamstress',69,15,71,17,0],
+ ['Bramble','Archivist',83,30,87,34,1],
+ ['Pip','Bellrunner',89,51,90,53,0],
+ ['Alder','Bridgekeeper',83,72,87,72,5],
+ ['Clover','Innkeeper',69,86,71,85,0]
+].map(([name,job,x,y,mx,my,total])=>({name,job,x,y,mx,my,total}));
+assets['card-Stocks.webp']='assets/webp-181cc72529c2.webp';
+const cards={
+ Stocks:{tone:'green',rule:'The target skips their next turn. This card stays face-up until that turn is skipped.',plus:0,tag:'Skip next turn'},
+ Accusation:{tone:'red',rule:'Add 1 accusation to another player.',plus:1,tag:'+1 accusation'},
+ Evidence:{tone:'red',rule:'Add 3 accusations to another player.',plus:3,tag:'+3 accusations'},
+ Alibi:{tone:'green',rule:'Remove 3 accusations from a player, down to zero.',plus:-3,tag:'−3 accusations'},
+ Piety:{tone:'blue',rule:'Blocks red cards played directly on this player. This mockup demonstrates the placement only.',plus:0,tag:'Protection'},
+ Asylum:{tone:'blue',rule:'Protects this player from the Witch attack at Night.',plus:0,tag:'Protection'},
+ Witness:{tone:'red',rule:'Add 7 accusations to another player.',plus:7,tag:'+7 accusations'}
+};
+let own=['Accusation','Evidence','Alibi','Stocks'];
+let selected=null,staged=null,mode='day',pass=false,moveStarted=false,detailCard=null,drag=null,suppress=0;
+const log=[['Pip','Accusation','Fern','+1 accusation · now 4'],['Alder',null,null,'Drew 2 cards and passed'],['Hazel','Alibi','Rowan','Removed 3 accusations']];
+const $=id=>document.getElementById(id),src=n=>assets[n+'.webp'];
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const current=()=>mode==='night'?null:pass||mode==='watch'?'Rowan':'Reed';
+const canPlay=()=>current()==='Reed'&&!window.hasPendingDemoReveal?.();
+const isLegal=(c,n)=> !(cards[c].plus>0&&(n==='Reed'||(window.publicCardNames?.(n)??(n==='Rowan'?['Piety']:[])).includes('Piety')));
+const get=n=>players.find(p=>p.name===n);
+function cardFace(n,cl='',attrs=''){
+ const d=cards[n];return '<button class="card '+d.tone+' '+cl+'" '+attrs+'><img alt="" draggable="false" src="'+src('card-'+n)+'"><strong>'+n+'</strong><small>'+d.tag+'</small></button>';
+}
+function updateSeats(){
+ const at=current();
+ $('seats').innerHTML=players.map(p=>'<button class="seat" style="--x:'+p.x+'%;--y:'+p.y+'%;--mx:'+p.mx+'%;--my:'+p.my+'%" data-seat="'+p.name+'" data-current="'+(at===p.name)+'" data-target="'+(staged?.seat===p.name)+'" aria-label="'+p.name+(p.name==='Reed'?' (you)':'')+', '+p.total+' accusations'+(at===p.name?', current turn':'')+'"><i class="badge"><img alt="" src="'+src(p.name)+'"><span class="chit '+(p.total>=4?'warn':'')+'">'+p.total+'</span></i><span class="name">'+p.name+(p.name==='Reed'?' <em>YOU</em>':'')+'</span></button>').join('');
+}
+function showLog(){
+ const line=([a,c,t,n])=>'<div class="feed-item"><img alt="" src="'+src(a)+'"><div>'+(c?'<strong>'+esc(a)+'</strong> played '+esc(c)+' → <strong>'+esc(t)+'</strong>':'<strong>'+esc(a)+'</strong>')+'<small>'+esc(n)+'</small></div></div>';
+ $('feed').innerHTML=log.slice(0,5).map(line).join('');
+ const [a,c,t,n]=log[0];$('mobileMove').textContent=c?a+' played '+c+' → '+t+'.':a+': '+n+'.';
+}
+function render(){
+ document.body.classList.toggle('night',mode==='night');
+ $('day').setAttribute('aria-pressed',mode==='day');
+ $('night').setAttribute('aria-pressed',mode==='night');
+ $('watch').setAttribute('aria-pressed',mode==='watch');
+ $('phase').textContent=mode==='night'?'☾ Night 2':'☀ Day 2';
+ $('turn').textContent=mode==='night'?'Secret choices':'Reed'===current()?'Reed’s turn · You':'Rowan’s turn';
+ $('statusHint').textContent=mode==='night'?'Private Night actions stay off the shared table.':staged?'Your card is waiting for confirmation.':selected?'Choose a seat for '+selected+'.':current()==='Reed'?'Choose a card or draw two and pass.':'Watch what Rowan commits to the table.';
+ $('centerTitle').textContent=mode==='night'?'Moonrise':'The Clearing';
+ $('centerEye').textContent=mode==='night'?'Same table, after dark':'The village gathers';
+ $('handCount').textContent=own.length+' '+(own.length===1?'card':'cards');
+ $('hand').innerHTML=own.map((n,i)=>cardFace(n,'in-hand'+(staged?.card===n?' staged':''),'data-card="'+n+'" aria-label="Inspect '+n+'" style="--r:'+((i-(own.length-1)/2)*5)+'deg;--dy:'+((i-(own.length-1)/2)**2*3)+'px"')).join('');
+ $('draw').disabled=!canPlay()||!!staged||moveStarted;
+ $('end').disabled=!canPlay()||!!staged||!moveStarted;
+ $('confirmBar').hidden=!staged;
+ $('parked').hidden=!staged;
+ if(staged){
+  const p=get(staged.seat);
+  for(const [key,val] of Object.entries({px:p.x+(50-p.x)*.18,py:p.y+(50-p.y)*.25,pmx:p.mx+(50-p.mx)*.25,pmy:p.my+(50-p.my)*.27})){ $('parked').style.setProperty('--'+key,val+'%'); }
+  $('parked').innerHTML=cardFace(staged.card,'','tabindex="-1" aria-hidden="true"')+'<label>Pending</label>';
+  $('targetLabel').textContent=staged.card+' → '+p.name;
+  const value=p.name==='Moss'&&staged.card==='Evidence'?1:cards[staged.card].plus;
+  $('delta').textContent=value?'· '+p.total+' → '+Math.max(0,p.total+value):'';
+ }
+ updateSeats();showLog();
+}
+function openDialog(title,html,actionCard=null){
+ detailCard=actionCard;$('dialogTitle').textContent=title;$('dialogInfo').innerHTML=html;
+ $('pick').hidden=!actionCard||!canPlay(); if(!$('dialog').open)$('dialog').showModal();
+}
+function inspect(card){openDialog(card,'<img alt="" src="'+src('card-'+card)+'"><p>'+cards[card].rule+'</p>',card);}
+function inspectSeat(p){openDialog(p.name,'<img alt="" src="'+src(p.name)+'"><p>'+p.job+' · '+p.total+' public accusations. Character portraits do not reveal allegiance.</p>');}
+function park(card,seat){if(!canPlay()||!isLegal(card,seat))return;staged={card,seat};selected=null;render();$('confirm').focus({preventScroll:true});}
+function flight(card,from,to){
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const a=document.querySelector('[data-seat="'+from+'"] .badge').getBoundingClientRect();
+ const b=document.querySelector('[data-seat="'+to+'"] .badge').getBoundingClientRect();
+ const layer=document.createElement('div');layer.innerHTML=cardFace(card,'fly','aria-hidden="true" tabindex="-1"');
+ const f=layer.firstElementChild;f.style.left=a.x+a.width/2+'px';f.style.top=a.y+a.height/2+'px';
+ document.body.append(f);const dx=b.x-a.x,dy=b.y-a.y;f.animate([{transform:'scale(.68) rotate(-10deg)'},{transform:'translate('+dx*.48+'px,'+(dy*.42-28)+'px) scale(.95) rotate(3deg)'},{opacity:.85,offset:.86},{transform:'translate('+dx+'px,'+dy+'px) scale(.5)',opacity:0}],{duration:700,easing:'ease-in-out'}).finished.finally(()=>f.remove());
+}
+function commit(){
+ if(!staged||!canPlay())return;
+ const s=staged;const p=get(s.seat),card=cards[s.card];
+ const plus=p.name==='Moss'&&s.card==='Evidence'?1:card.plus;
+ p.total=Math.max(0,p.total+plus);window.notePublicCommit?.(s.card,s.seat,p.total,plus);
+ log.unshift(['Reed',s.card,s.seat,plus?(plus>0?'+':'')+plus+' · now '+p.total:'Public card placed']);
+ own.splice(own.indexOf(s.card),1);staged=null;moveStarted=true;window.planDemoReveal?.(s.card,s.seat,p.total);render();
+}
+function setMode(m){mode=m;selected=null;staged=null;if(m==='day')pass=false;render();}
+$('day').onclick=()=>setMode('day');
+$('night').onclick=()=>setMode('night');
+$('watch').onclick=()=>{setMode('watch');openDialog('Watch Rowan’s turn','<p>Reed can still inspect his own hand. In watch mode, only Rowan’s confirmed move enters the public log.</p><button class="primary" id="simulate">Replay Rowan’s public move</button>');$('simulate').onclick=()=>{const p=get('Fern');p.total++;window.noteShownOpponentPlay?.('Rowan');window.notePublicCommit?.('Accusation','Fern',p.total,1);log.unshift(['Rowan','Accusation','Fern','+1 accusation · now '+p.total]);$('dialog').close();render();flight('Accusation','Rowan','Fern');};};
+$('seats').onclick=e=>{const b=e.target.closest('[data-seat]');if(!b)return; if(selected&&canPlay()&&isLegal(selected,b.dataset.seat))park(selected,b.dataset.seat);else inspectSeat(get(b.dataset.seat));};
+$('close').onclick=()=>$('dialog').close();
+$('pick').onclick=()=>{selected=detailCard;staged=null;$('dialog').close();render();};
+$('cancel').onclick=()=>{staged=null;render()};
+$('confirm').onclick=commit;
+$('draw').onclick=()=>{if(!canPlay()||moveStarted||staged)return;own.push('Witness','Accusation');pass=true;log.unshift(['Reed',null,null,'Drew 2 cards and passed']);render()};
+$('end').onclick=()=>{if(!canPlay()||!moveStarted||staged)return;pass=true;log.unshift(['Reed',null,null,'Ended the turn']);render()};
+$('mobileFeed').onclick=()=>openDialog('Table log','<div class="watch">'+$('feed').innerHTML+'</div>');
+$('hand').addEventListener('click',e=>{const c=e.target.closest('[data-card]');if(c&&(e.detail===0||performance.now()>suppress))inspect(c.dataset.card);});
+$('hand').addEventListener('pointerdown',e=>{
+ const b=e.target.closest('[data-card]');if(!canPlay()||!b||!e.isPrimary||e.button!==0||staged)return;
+ b.setPointerCapture(e.pointerId);
+ drag={p:e.pointerId,x:e.clientX,y:e.clientY,b,card:b.dataset.card};
+});
+$('hand').addEventListener('pointermove',e=>{
+ if(!drag||drag.p!==e.pointerId)return;
+ if(!drag.g&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7){
+  drag.g=drag.b.cloneNode(true);drag.g.classList.add('ghost');drag.g.removeAttribute('style');drag.g.setAttribute('aria-hidden','true');drag.g.tabIndex=-1;document.body.append(drag.g);
+  drag.b.classList.add('moving');
+ }
+ if(drag.g){drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';document.querySelectorAll('.aim').forEach(x=>x.classList.remove('aim'));const seat=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-seat]');if(seat&&isLegal(drag.card,seat.dataset.seat))seat.classList.add('aim');}
+});
+function finishDrag(e,cancel=false){
+ if(!drag||drag.p!==e.pointerId)return;
+ const d=drag;drag=null;d.b.classList.remove('moving');document.querySelectorAll('.aim').forEach(x=>x.classList.remove('aim'));d.g?.remove();
+ if(d.g){suppress=performance.now()+400;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-seat]');if(!cancel&&b)park(d.card,b.dataset.seat);}
+}
+$('hand').addEventListener('pointerup',finishDrag);
+$('hand').addEventListener('pointercancel',e=>finishDrag(e,true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').open&&(staged||selected)){staged=null;selected=null;render();}});
+render();
+</script>
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+const opening = document.createElement('button');
+opening.className='mode';opening.id='openingButton';opening.textContent='Opening';opening.setAttribute('aria-pressed','false');
+$('day').before(opening);
+const rune='<svg width="35" height="35" viewBox="0 0 60 60" fill="none" aria-hidden="true"><path d="M42 9a23 23 0 1 0 9 32A21 21 0 0 1 42 9Z" stroke="currentColor" stroke-width="2.3"/><path d="m43 19 2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor"/></svg>';
+const cat='<svg class="cat-drawing" viewBox="0 0 100 100" fill="none" aria-hidden="true"><path d="M66 83c19 8 32-6 25-18-5-9-18-6-14 2" stroke="#d99cf2" stroke-width="11" stroke-linecap="round"/><path d="M66 83c19 8 32-6 25-18-5-9-18-6-14 2" stroke="#231b37" stroke-width="7" stroke-linecap="round"/><path d="M28 77c-11-13-15-25-8-38l-3-20c0-4 3-5 6-3l16 11c8-2 13-2 21 0l15-11c3-2 6-1 6 3l-3 20c4 7 6 14 2 24-4 8-11 12-15 14l2 9c-8 5-16 3-19 0-5 2-14 4-23-1l3-8Z" fill="#211b36" stroke="#e1abf0" stroke-width="3" stroke-linejoin="round"/><path d="m21 22 5 14 7-5-12-9Zm55 0-4 14-7-5 11-9Z" fill="#9868af"/><path d="M31 50c3-4 8-5 13 0m11 0c4-5 10-4 13 0" stroke="#ffe39c" stroke-width="3.7" stroke-linecap="round"/><path d="m46 57 4 3 4-3" stroke="#feb8d9" stroke-width="2.4" stroke-linecap="round"/><path d="m17 56 11 3m-12 4 11 1m48-5 10-3m-9 8 11-1" stroke="#f4cbf4" stroke-width="1.5" stroke-linecap="round"/><path d="M54 30a8 8 0 0 0 1 11c-7 0-9-9-1-11Z" fill="#eac0ff"/></svg>';
+$('stage').insertAdjacentHTML('beforeend','<div class="cat-center" id="catCenter" hidden><div class="cat-rune">'+rune+'</div><span class="eyebrow" id="catEye"></span><h2 id="catTitle"></h2><p id="catSub"></p></div><div class="cat-marker" id="catMarker" aria-hidden="true" hidden><div class="cat-orbit"><i class="cat-aura"></i><i class="cat-echo"></i><i class="cat-smoke"></i>'+Array.from({length:9},(_,i)=>'<i class="spark" style="--sx:'+Math.round(Math.cos(i*.698)*64)+'px;--sy:'+Math.round(Math.sin(i*.698)*55)+'px;--wait:'+i*22+'ms"></i>').join('')+cat+'</div><span class="cat-tag" id="catTag"></span></div>');
+document.querySelector('.hand').insertAdjacentHTML('afterend','<section class="cat-controls" id="catControls" hidden aria-label="Opening scene demo"><div class="cat-switch" aria-label="Switch demo perspective"><button class="quiet" id="witchView" aria-pressed="true">Witch view</button><button class="quiet" id="villageView" aria-pressed="false">Village view</button></div><div class="cat-text" role="status"><span class="cat-private" id="catScope"></span><strong id="catStatus"></strong><small id="catHelp"></small></div><div class="cat-actions"><button class="quiet" id="catReset" hidden>Choose again</button><button class="primary" id="catCommit" disabled>Confirm placement</button><button class="primary" id="catReveal" hidden>Reveal at dawn</button><button class="primary" id="catReplay" hidden>Replay spell</button></div></section>');
+let on=false, perspective='witch', step='pick', target=null, locked=null;
+const stage=$('stage'), marker=$('catMarker');
+function finger(name,preview=false,play=false){
+ const p=players.find(x=>x.name===name);
+ marker.hidden=!p;marker.className='cat-marker'+(preview?' previewing':'');
+ if(!p)return;
+ const spread=(x,scale)=>x+(50-x)*scale;
+ const depth=(y,scale)=>y+(50-y)*scale+(Math.abs(y-50)<7?7:0);
+ const vars={cx:spread(p.x,.27),cy:depth(p.y,.29),cmx:spread(p.mx,.33),cmy:depth(p.my,.29)};
+ for(const [k,v] of Object.entries(vars))marker.style.setProperty('--'+k,v+'%');
+ $('catTag').textContent=preview?'Private preview':'Black Cat';
+ if(play){void marker.offsetWidth;marker.classList.add('play');}
+}
+function ui(play=false){
+ if(!on)return;
+ document.body.dataset.view=perspective;
+ document.body.dataset.step=step;
+ const witch=perspective==='witch', revealed=step==='revealed', choosing=step==='pick', ownPick=witch&&choosing;
+ $('witchView').setAttribute('aria-pressed',witch);
+ $('villageView').setAttribute('aria-pressed',!witch);
+ $('phase').textContent=revealed?'☀ Dawn · Day 1':'☾ Opening Night';
+ $('turn').textContent=revealed?locked+' takes the first turn':'The village is asleep';
+ $('statusHint').textContent=revealed?'Everyone sees the marked seat.':'The opening choice happens in secret.';
+ $('catEye').textContent=revealed?'First light':'Before the first turn';
+ $('catTitle').textContent=revealed?'The Black Cat':'The Hollow Sleeps';
+ $('catSub').textContent=revealed?'The Black Cat has appeared beside '+locked+'.':ownPick?'Choose where the Black Cat will appear.':'The village waits for dawn.';
+ $('catScope').textContent=ownPick?'Witch only':'Public view';
+ $('catScope').classList.toggle('cat-public',!ownPick);
+ $('catStatus').textContent=revealed?locked+' has the Black Cat':ownPick?(target?'Place the Black Cat by '+target+'?':'Choose a player'):'Waiting for dawn';
+ $('catHelp').textContent=revealed?'They take the first turn. The Witch is not shown.':ownPick?'Tap a portrait. Nothing is shared until the reveal.':'No target or Witch identity is shown here.';
+ $('catCommit').hidden=!ownPick;
+ $('catCommit').disabled=!target;
+ $('catReveal').hidden=step!=='locked';
+ $('catReplay').hidden=!revealed;
+ $('catReset').hidden=!revealed;
+ $('seats').querySelectorAll('.seat').forEach(b=>{b.classList.toggle('chosen',ownPick&&b.dataset.seat===target);b.classList.toggle('first-holder',revealed&&b.dataset.seat===locked);});
+ finger(revealed?locked:ownPick?target:null,!revealed,play);
+}
+function setUp(){
+ if(on)return;
+ setMode('night');
+ $('seats').querySelectorAll('.seat').forEach(b=>{const c=b.querySelector('.chit');c.textContent='0';c.classList.remove('warn');b.setAttribute('aria-label',b.dataset.seat+(b.dataset.seat==='Reed'?' (you)':'')+', 0 accusations');});
+ on=true;perspective='witch';step='pick';target=null;locked=null;
+ document.body.classList.add('opening');
+ $('catControls').hidden=false;$('catCenter').hidden=false;
+ for(const id of ['day','night','watch'])$(id).setAttribute('aria-pressed','false');
+ opening.setAttribute('aria-pressed','true');
+ ui();
+}
+function leave(){
+ if(!on)return;
+ on=false;document.body.classList.remove('opening');delete document.body.dataset.view;delete document.body.dataset.step;
+ $('catCenter').hidden=true;$('catControls').hidden=true;marker.hidden=true;opening.setAttribute('aria-pressed','false');
+}
+opening.onclick=setUp;
+for(const id of ['day','night','watch'])$(id).addEventListener('click',leave,true);
+$('seats').addEventListener('click',e=>{
+ if(!on)return;
+ const seat=e.target.closest('[data-seat]');
+ if(!seat)return;
+ e.stopImmediatePropagation();
+ if(step==='pick'&&perspective==='witch'){target=seat.dataset.seat;ui();}
+},true);
+$('witchView').onclick=()=>{perspective='witch';ui();};
+$('villageView').onclick=()=>{perspective='village';ui();};
+$('catCommit').onclick=()=>{if(on&&perspective==='witch'&&step==='pick'&&target){locked=target;target=null;step='locked';perspective='village';ui();$('catReveal').focus({preventScroll:true});}};
+$('catReveal').onclick=()=>{if(on&&step==='locked'){step='revealed';window.syncPublicCat?.(locked);ui(true);}};
+$('catReplay').onclick=()=>{if(on&&step==='revealed')ui(true);};
+$('catReset').onclick=()=>{if(!on)return;step='pick';perspective='witch';target=null;locked=null;ui();};
+setUp();
+})();
+</script>
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+const catalog={
+ Fern:{faces:['Not a Witch',null,null],hand:4,ongoing:['Black Cat']},
+ Rowan:{faces:['Constable',null,null],hand:2,ongoing:['Piety']},
+ Moss:{faces:[null,null,null],hand:3,ongoing:[]},
+ Hazel:{faces:['Not a Witch','Not a Witch',null],hand:5,ongoing:['Asylum']},
+ Sage:{faces:[null,null,null],hand:3,ongoing:['Asylum']},
+ Bramble:{faces:[null,null,null],hand:2,ongoing:[]},
+ Alder:{faces:['Not a Witch',null,null],hand:2,ongoing:[]}
+};
+
+const distribution={"4": 5, "5": 5, "6": 5, "7": 5, "8": 4, "9": 4, "10": 3, "11": 3, "12": 3};
+const abilities={"Moss": ["Flour Dust", "Evidence played against you adds only 1 accusation, not 3.", "Passive"], "Fern": ["Read the Clue", "You may play an Alibi as a Witness worth 7 accusations instead.", "Choose on play"], "Rowan": ["Collect the Parcels", "When another player is eliminated, take their hand and face-up Blue cards. Never take their Tryals.", "On elimination"], "Bramble": ["Back to the Archive", "Twice per game, take up to 2 non-Black cards from the discard instead of taking your turn.", "Twice per game"], "Hazel": ["Borrow a Stitch", "Copy the nearest living player to your right. Change abilities when that neighbor changes.", "Passive"], "Alder": ["Built to Hold", "It takes 8 accusations, not 7, to reveal one of your Tryals by accusation.", "Passive"], "Juniper": ["Change the Story", "Once per game, before you draw, privately reorder the deck within a time limit.", "Once per game"], "Clover": ["House Rules", "Robbery and Arson played against you are discarded without affecting you.", "Passive"], "Pip": ["Ring Twice", "If your Accusation card forces a Tryal reveal, you may draw 2 before the reveal and use them this turn.", "On final Accusation"], "Sorrel": ["Slip Away", "After forcing a Tryal reveal through accusations, you may clear all accusations against you.", "On reveal"], "Sage": ["Aftercare", "When another player\u2019s Tryal is revealed, you may draw 1. Skip draws from elimination or confession reveals.", "On reveal"], "Reed": ["Quiet Lantern", "Once per game, gain confession protection at Night without revealing your own Tryal.", "Once per game"], "Thistle": ["One More Basket", "If both cards in your normal draw are Accusation cards, show them and draw a third.", "On draw"], "Willow": ["Safe Crossing", "The Black Cat cannot force you to reveal a Tryal. Matchmaker cannot eliminate you through a linked player.", "Passive"], "Ash": ["Call the Hearing", "You may reveal a Tryal early when your play brings the target to 6 or 7 and a normal reveal did not trigger.", "On accusation"]};
+const fullRoster=players.slice();
+let playerCount=12;
+const totalSlots=()=>distribution[playerCount];
+const info=n=>{
+ const base=catalog[n]??{faces:[],hand:3,ongoing:[]};
+ const revealed=[...base.faces.filter(Boolean),...Array(window.extraDemoReveals?.(n)??0).fill('Not a Witch')];
+ return {...base,faces:Array.from({length:totalSlots()},(_,i)=>revealed[i]??null)};
+};
+const rosterByCount=(count)=>{
+ if(count===12)return fullRoster.slice();
+ const priority=['Reed','Fern','Rowan','Bramble','Moss','Hazel','Alder','Pip','Clover','Sage','Juniper','Willow'];
+ const active=fullRoster.filter(p=>priority.slice(0,count).includes(p.name));
+ return active.map((p,i)=>{
+   const a=Math.PI/2+i*2*Math.PI/count;
+   return {...p,x:50+39*Math.cos(a),y:49+38*Math.sin(a),mx:50+39*Math.cos(a),my:50+40*Math.sin(a)};
+ });
+};
+
+let owner=null;
+const shownHands=new Map();
+function publicHand(n){return n==='Reed'?$('hand').querySelectorAll('[data-card]').length:shownHands.get(n)??info(n).hand;}
+window.noteShownOpponentPlay=n=>{shownHands.set(n,Math.max(0,publicHand(n)-1));};
+const aside=document.querySelector('.right');
+const shell=document.createElement('section');shell.className='panel';shell.id='tryalPanel';shell.hidden=true;aside.prepend(shell);
+const dlg=document.createElement('dialog');dlg.id='tryalSheet';dlg.className='dialog';dlg.setAttribute('aria-label','Player cards');dlg.innerHTML='<div class="sheet-handle"></div><div class="panel" id="tryalSheetContent"></div>';document.body.append(dlg);
+const phone=matchMedia('(max-width:760px)');
+function reset(){
+ owner=null;shell.hidden=true;[...aside.children].filter(n=>n!==shell).forEach(n=>n.hidden=false);
+ if(dlg.open)dlg.close();decorate();
+}
+function decorate(){
+ const inOpening=document.body.classList.contains('opening');
+ for(const b of $('seats').querySelectorAll('[data-seat]')){
+  b.querySelector('.tryal-tally')?.remove();b.classList.toggle('inspected',!inOpening&&owner===b.dataset.seat);
+  if(inOpening)continue;
+  const revealed=info(b.dataset.seat).faces.filter(Boolean).length;
+  const left=info(b.dataset.seat).faces.length-revealed;const hc=publicHand(b.dataset.seat);
+  b.insertAdjacentHTML('beforeend','<span class="tryal-tally" aria-label="'+hc+' '+(hc===1?'card':'cards')+' in hand; '+revealed+' '+(revealed===1?'Tryal':'Tryals')+' revealed; '+left+' hidden"><span class="hand-total"><span class="hand-glyph">⧉</span> '+hc+'</span><span class="tally-sep">|</span><span class="up">'+revealed+' ↑</span> · <span class="down">'+left+' ◆</span></span>');
+ }
+}
+function renderDetails(name){
+ const p=players.find(p=>p.name===name), q=info(name);
+ const open=q.faces.filter(Boolean).length,remain=q.faces.length-open, hand=publicHand(name);
+ const face=q.faces.map(f=>f?'<div class="tryal-face'+(f==='Witch'?' face-up-witch':'')+'"><i aria-hidden="true">'+(f==='Constable'?'✦':'✧')+'</i><b>'+f+'</b><small>REVEALED</small></div>':'<div class="tryal-face down" aria-label="Face-down Tryal"><i aria-hidden="true">◇</i><b>Face down</b><small>HIDDEN</small></div>').join('');
+ const [ability,effect,timing]=abilities[name];
+ const abilityBlock='<section class="ability-preview" aria-label="Public character ability"><span class="eyebrow">Public character ability · Preview</span><strong>'+ability+'</strong><small><b>'+timing+'</b></small><p>'+effect+'</p></section>';
+ const visible=window.publicCardNames?.(name)??q.ongoing;
+ const cards=visible.length?visible.map(c=>'<span class="tryal-chip '+(c==='Black Cat'?'cat':'')+'">'+(c==='Black Cat'?'☾':c==='Matchmaker'?'⇄':c==='Stocks'?'⏸':assets['card-'+c+'.webp']?('<img alt="" src="'+assets['card-'+c+'.webp']+'">'):'')+' '+c+'</span>').join(''):'<p>No cards in front of this player.</p>';
+ return '<div class="tryal-top"><span class="eyebrow">Player cards</span><button type="button" data-close-tryals>Close</button></div><div class="tryal-name"><img alt="" src="'+assets[name+'.webp']+'"><div><strong>'+name+'</strong><p>'+p.job+' · Public character</p></div></div><div class="tryal-extras"><span>'+hand+' '+(hand===1?'card':'cards')+' in hand'+(name==='Reed'?'':' · faces private')+'</span><span>'+p.total+' accusations</span></div>'+abilityBlock+'<section class="tryal-section"><h3>Tryals · '+open+' revealed / '+remain+' hidden</h3><div class="tryals-visible">'+face+'</div><p>A revealed “Not a Witch” card doesn’t tell you what’s on the remaining cards.</p></section><section class="tryal-section"><h3>Cards in front of '+name+'</h3><div class="tryal-publicCards">'+cards+'</div></section>';
+}
+function show(name){
+ owner=name;const html=renderDetails(name);
+ if(phone.matches){shell.hidden=true;$('tryalSheetContent').innerHTML=html;if(!dlg.open)dlg.showModal();}
+ else{if(dlg.open)dlg.close();[...aside.children].filter(n=>n!==shell).forEach(n=>n.hidden=true);shell.innerHTML=html;shell.hidden=false;shell.querySelector('button').focus({preventScroll:true});}
+ decorate();
+}
+dlg.addEventListener('close',()=>{if(phone.matches)reset();});dlg.addEventListener('click',e=>{if(e.target===dlg)reset();});
+document.addEventListener('click',e=>{if(e.target.closest('[data-close-tryals]'))reset();});
+phone.addEventListener('change',()=>{if(owner)show(owner);});
+$('seats').addEventListener('click',e=>{
+ if(document.body.classList.contains('opening'))return;
+ const b=e.target.closest('[data-seat]');
+ if(!b||selected||staged)return;
+ e.stopImmediatePropagation();show(b.dataset.seat);
+},true);
+new MutationObserver(decorate).observe($('seats'),{childList:true});
+for(const id of ['openingButton','day','night','watch'])$(id).addEventListener('click',reset,{capture:true});
+
+ $('day').click();
+ document.querySelector('.status').insertAdjacentHTML('afterend','<div class="room-preview"><label>Preview table <select id="roomPreview" aria-label="Preview player count">'+Object.keys(distribution).map(n=>'<option value="'+n+'"'+(n==='12'?' selected':'')+'>'+n+' players</option>').join('')+'</select></label><span class="scope">Rule selected automatically</span><strong id="autoTryals" data-tryals="3" role="status">3 Tryals per player · auto</strong></div>');
+ $('roomPreview').onchange=()=>{
+  playerCount=Number($('roomPreview').value);
+  players.splice(0,players.length,...rosterByCount(playerCount));
+  $('day').click();
+  document.querySelector('.count-top').textContent=playerCount+' players';
+  $('autoTryals').dataset.tryals=String(totalSlots());$('autoTryals').textContent=totalSlots()+' Tryals per player · auto';
+ };
+ document.querySelector('footer span').textContent='DESIGN PROTOTYPE · COMPACT PLAYER SEAT';
+decorate();
+})();
+</script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const hand=document.querySelector('.hand'), cards=$('hand');
+ const lantern='<svg class="lantern-svg" viewBox="0 0 44 54" fill="none" aria-hidden="true"><path d="M17 13V8a5 5 0 0 1 10 0v5" stroke="#ffe2a1" stroke-width="2.6"/><path d="m10 17 5-5h14l5 5-3 4H13l-3-4Z" fill="#c47e47" stroke="#ffe4a6" stroke-width="2.1" stroke-linejoin="round"/><path d="M13 21h18l3 23H10l3-23Z" fill="#825b44" stroke="#fff0b2" stroke-width="2"/><path d="M17 24h10l2 16H15l2-16Z" fill="#f0ac67"/><path class="wick" d="M22 25c.8 3 5 5.6 5 9 0 2.8-2.3 5-5 5s-5-2.2-5-5c0-2.4 2-5.3 5-9Z"/><path d="M8 45h28v4a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-4Z" fill="#bc7d4e" stroke="#ffdd9c" stroke-width="2" stroke-linejoin="round"/><path d="m5 22 3 2M38 24l3-2M2 35h5m30 0h5" stroke="#ffda91" stroke-width="1.5" stroke-linecap="round"/></svg>';
+ const carving='<svg class="wood-detail" viewBox="0 0 60 62" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M12 2H48M12 60H48" stroke="#ffe0a4" stroke-opacity=".47" stroke-linecap="round"/><path d="M2 12v38m56-38v38" stroke="#5d3b2e" stroke-opacity=".64" stroke-linecap="round"/><path d="m9 4-5 5 5 1 1-1-1-5Zm42 0 5 5-5 1-1-1 1-5ZM9 58l-5-5 5-1 1 1-1 5Zm42 0 5-5-5-1-1 1 1 5Z" fill="#f5d092" fill-opacity=".8"/></svg>';
+ const description='Once per game at Night, Reed can protect himself without revealing one of his Tryals.';
+ hand.classList.add('compact-hand');
+ hand.insertAdjacentHTML('afterbegin','<div class="seat-widget"><div class="plain-counts" aria-label="Card counts"><span id="compactHandCount"></span><span class="separator" aria-hidden="true">·</span><span id="compactTryalCount"></span></div><div class="wood-widget"><button class="wood-portrait" id="compactAvatar" aria-label="View Reed’s public profile" aria-haspopup="dialog"><img alt="" src="'+assets['Reed.webp']+'">'+carving+'</button><div class="skill-group" id="skillGroup"><button class="skill-icon" id="compactLantern" aria-label="Quiet Lantern" aria-describedby="skillTip" aria-haspopup="dialog" data-state="waiting">'+lantern+'</button><div class="skill-tip" id="skillTip" role="tooltip"><strong>Quiet Lantern</strong><small id="compactSkillState">Available at Night</small><span>'+description+'</span></div></div></div></div><div class="skill-feedback" id="compactFeedback" role="status" hidden></div>');
+ let spent=false;
+ function state(){return spent?'spent':mode==='night'&&!document.body.classList.contains('opening')?'ready':'waiting';}
+ function statusText(s){return s==='ready'?'Ready now':s==='spent'?'Used this match':'Available at Night';}
+ function refresh(){
+   const n=cards.querySelectorAll('[data-card]').length;
+   const t=Number($('autoTryals').dataset.tryals);
+   $('compactHandCount').textContent=n+' cards';
+   $('compactTryalCount').textContent=t+' Tryals';
+   cards.style.setProperty('--cards',Math.max(1,n));
+   cards.dataset.many=String(n>4);
+   $('compactLantern').dataset.state=state();
+   $('compactSkillState').textContent=statusText(state());
+ }
+ $('compactAvatar').onclick=()=>{
+   if(selected||staged){openDialog('Reed','<p>Lanternwright · Public character</p>');return;}
+   $('seats').querySelector('[data-seat="Reed"]')?.click();
+ };
+ const skill=$('compactLantern'), group=$('skillGroup');
+ skill.onfocus=()=>{delete group.dataset.tipDismissed;};
+ skill.onpointerenter=()=>{delete group.dataset.tipDismissed;};
+ skill.onkeydown=e=>{if(e.key==='Escape'){group.dataset.tipDismissed='true';}};
+ function inspectLantern(){
+   group.dataset.tipDismissed='true';
+   const s=state();
+   openDialog('Quiet Lantern','<div id="compactLanternPanel">'+lantern+'<span class="ability-flag">'+statusText(s)+' · '+(s==='spent'?0:1)+' of 1 use left</span><p>'+description+'</p>'+
+    (s==='ready'?'<button class="primary" id="useCompactLantern">Light the lantern</button>':s==='spent'?'<button class="quiet" id="resetCompactLantern">Reset demo</button>':'')+'</div>');
+   const use=$('useCompactLantern');if(use)use.onclick=()=>{
+     if(state()!=='ready')return;
+     spent=true;$('dialog').close();refresh();group.dataset.tipDismissed='true';
+     const feedback=$('compactFeedback');feedback.textContent='Lantern lit. Reed’s Tryals stayed private.';feedback.hidden=false;
+     setTimeout(()=>{feedback.hidden=true;},1600);
+   };
+   const reset=$('resetCompactLantern');if(reset)reset.onclick=()=>{spent=false;$('dialog').close();refresh();group.dataset.tipDismissed='true';};
+ }
+ skill.onclick=inspectLantern;
+ new MutationObserver(refresh).observe(cards,{childList:true});
+ for(const id of ['day','night','watch','openingButton','roomPreview'])$(id).addEventListener(id==='roomPreview'?'change':'click',()=>queueMicrotask(refresh));
+ refresh();
+})();
+</script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const cardMap={
+ "Accusation":{tone:"red",subtitle:"Red · Accusation",description:"Adds 1 accusation. It stays in front of this player until their accusations are cleared.",icon:'<path d="m12 3 6 4v8l-6 5-6-5V7l6-4Z"/><path d="M12 8v5m0 3h.01"/>'},
+ "Evidence":{tone:"red",subtitle:"Red · Accusation",description:"Normally adds 3 accusations. It stays in front of this player until their accusations are cleared.",icon:'<circle cx="10" cy="10" r="5"/><path d="m14 14 5 5m-11-8 2-3 2 2"/>'},
+ "Witness":{tone:"red",subtitle:"Red · Accusation",description:"Adds 7 accusations. It stays in front of this player until their accusations are cleared.",icon:'<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>'},
+ "Piety":{tone:"blue",subtitle:"Blue · Protection",description:"Blocks red accusation cards played directly against this player while Piety is in front of them.",icon:'<path d="M12 3 20 6v5c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Z"/><path d="m12 7 1.4 3.6L17 12l-3.6 1.4L12 17l-1.4-3.6L7 12l3.6-1.4L12 7Z"/>'},
+ "Asylum":{tone:"blue",subtitle:"Blue · Protection",description:"Protects this player against the direct Witch attack at Night while Asylum is in front of them.",icon:'<path d="M4 20V9l8-6 8 6v11H4Zm5 0v-6a3 3 0 0 1 6 0v6M8 9h8"/>'},
+ "Matchmaker":{tone:"teal",subtitle:"Blue · Linked players",description:"Links two players. If either is killed at Night, their partner is normally eliminated too.",icon:'<path d="m9 14 6-6M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 8a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/>'},
+ "Stocks":{tone:"green",subtitle:"Green · Skip a turn",description:"This player skips their next turn, then this card is discarded. Two copies skip two turns.",icon:'<circle cx="12" cy="12" r="8"/><path d="M9 9v6m5-6v6"/>'},
+ "Black Cat":{tone:"violet",subtitle:"Blue · Conspiracy target",description:"When Conspiracy is drawn, one of this player’s face-down Tryals is revealed. Holding the Cat does not reveal their side.",icon:'<path d="M5 12 4 4l6 4h4l6-4-1 8c0 5-3 7-7 7s-7-2-7-7Z"/><path d="m8 13 2-1m4 0 2 1m-5 3 1 1 1-1"/>'}
+ };
+ const icon=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+cardMap[n].icon+'</svg>';
+ const red=(n,count,points)=>Array.from({length:count},()=>({n,points}));
+ const r=new Map(Object.entries({
+  Fern:[...red('Accusation',1,1),...red('Evidence',1,3)],
+  Moss:red('Accusation',1,1), Rowan:red('Evidence',1,3), Bramble:red('Accusation',1,1), Sage:red('Accusation',2,1),
+  Alder:[...red('Accusation',2,1),...red('Evidence',1,3)]
+ }));
+ const blue=new Map(Object.entries({Fern:['Black Cat'],Rowan:['Piety'],Hazel:['Asylum'],Juniper:['Matchmaker'],Alder:['Matchmaker'],Pip:['Stocks']}));
+ const pairs={Juniper:{peer:'Alder',tag:'A'},Alder:{peer:'Juniper',tag:'A'}};
+ const stage=$('stage');
+ stage.insertAdjacentHTML('beforeend','<div class="public-markers" id="publicMarkers" role="group" aria-label="Persistent face-up cards on the table"></div>');
+ document.body.insertAdjacentHTML('beforeend','<div class="symbol-tooltip" id="publicCardTip" role="tooltip" hidden></div>');
+ const wrap=$('publicMarkers'),tip=$('publicCardTip');
+ stage.insertAdjacentHTML('afterbegin','<svg class="card-leaders" id="cardLeaders" focusable="false" aria-hidden="true"></svg>');
+ let active=null;
+ window.publicCardNames=name=>[...new Set([...(blue.get(name)??[]).filter(c=>c!=='Matchmaker'||get(pairs[name]?.peer)),...(r.get(name)??[]).map(e=>e.n)])];
+ function grouping(name){
+  const grouped=new Map();
+  for(const n of blue.get(name)??[]){if(n==='Matchmaker'&&!get(pairs[name]?.peer))continue;const e=grouped.get(n)??{n,count:0,points:0};e.count++;grouped.set(n,e);}
+  for(const x of r.get(name)??[]){const e=grouped.get(x.n)??{n:x.n,count:0,points:0};e.count++;e.points+=x.points;grouped.set(x.n,e);}
+  return [...grouped.values()];
+ }
+ window.clearDemoRed=name=>{const a=r.get(name)??[];r.delete(name);return a.map(e=>e.n);};
+ window.notePublicCommit=(card,name,current,plus)=>{
+  if(card==='Alibi')window.addDemoDiscard?.(card);
+  if(card==='Piety'||card==='Asylum'||card==='Stocks'){blue.set(name,[...(blue.get(name)??[]),card]);return;}
+  const a=r.get(name)??[];
+  if(plus>0){a.push({n:card,points:plus});r.set(name,a);}
+  if(plus<0){
+   let remove=Math.max(0,a.reduce((s,c)=>s+c.points,0)-current);
+   for(let i=a.length-1;i>=0&&remove>0;i--){
+    const delta=Math.min(a[i].points,remove);
+    a[i].points-=delta;remove-=delta;
+    if(a[i].points===0){window.addDemoDiscard?.(a[i].n);a.splice(i,1);}
+   }
+   r.set(name,a);
+  }
+ };
+ window.syncPublicCat=name=>{
+   for(const [seat,list] of blue)blue.set(seat,list.filter(n=>n!=='Black Cat'));
+   blue.set(name,['Black Cat',...(blue.get(name)??[])]);
+ };
+ function intersects(a,b,pad=0){
+  return a.left<b.right+pad&&a.right>b.left-pad&&a.top<b.bottom+pad&&a.bottom>b.top-pad;
+ }
+ function rect(x,y,w,h){return {left:x-w/2,top:y-h/2,right:x+w/2,bottom:y+h/2};}
+ function statusBoxes(){
+  return [...document.querySelectorAll('#seats :is(.badge,.chit,.name,.tryal-tally), #seatSkills .seat-skill')]
+    .map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+ }
+ function place(){
+  const board=stage.getBoundingClientRect(), width=board.width,height=board.height;
+  if(wrap.hidden||width===0)return;
+  const occupied=statusBoxes().map(r=>({left:r.left-board.left,top:r.top-board.top,right:r.right-board.left,bottom:r.bottom-board.top}));
+  const center=[...stage.querySelectorAll('.center .eyebrow,.center h1,.center .piles,.center .symbol-preview-note,.center #reopenReveal')]
+    .map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0)
+    .map(r=>({left:r.left-board.left,top:r.top-board.top,right:r.right-board.left,bottom:r.bottom-board.top}));
+  const xOf=g=>{const a=$('seats').querySelector('[data-seat="'+g.dataset.owner+'"] .badge')?.getBoundingClientRect();
+    return Math.abs((a?.left??board.left)+(a?.width??0)/2-(board.left+width/2));
+  };
+  const leaders=$('cardLeaders');leaders.replaceChildren();leaders.setAttribute('viewBox','0 0 '+width+' '+height);
+  const groups=[...wrap.children].sort((a,b)=>b.children.length-a.children.length||xOf(a)-xOf(b));
+  const anchors=[...$('seats').querySelectorAll('.seat[data-seat] .badge')].map(el=>{const r=el.getBoundingClientRect();return [r.x+r.width/2-board.x,r.y+r.height/2-board.y];});
+  for(const g of groups){
+   g.style.visibility='visible';
+   g.style.setProperty('--shift','-50%');
+   const seat=$('seats').querySelector('[data-seat="'+g.dataset.owner+'"]');
+   const badge=seat?.querySelector('.badge')?.getBoundingClientRect();
+   if(!badge)continue;
+   const tally=seat.querySelector('.tryal-tally')?.getBoundingClientRect();
+   const sx=(badge.x+badge.width/2)-board.x, sy=(badge.y+badge.height/2)-board.y;
+   const hasPin=!!g.querySelector('.symbol-stack,.symbol-pair');
+   const w=g.offsetWidth+(hasPin?6:2),h=g.offsetHeight+(hasPin?4:2);
+   const dx=width/2-sx,dy=height/2-sy,top=dy>0,left=dx>0;
+   const central=Math.abs(dx)<Math.min(62,width*.13);
+   const dash=central
+    ? [sx,top?Math.max(tally?.bottom??badge.bottom,badge.bottom)-board.top+10+h/2:badge.top-board.top-9-h/2]
+    : [left?badge.right-board.left+9+w/2:badge.left-board.left-9-w/2,sy];
+   let best=null,score=Infinity;
+   const blockers=[...occupied,...center];
+   // Prefer the inward slot nearest this seat. Allow a small sideways nudge when
+   // that slot belongs to a neighboring portrait, accusation number, or Tryal count.
+   for(let y=-84;y<=84;y+=6){for(let x=-90;x<=90;x+=6){
+    const cx=dash[0]+x, cy=dash[1]+y;
+    const r=rect(cx,cy,w,h);
+    if(r.left<4||r.top<4||r.right>width-4||r.bottom>height-4)continue;
+    if(blockers.some(o=>intersects(r,o,4)))continue;
+    const outward=(cx-sx)*dx/width+(cy-sy)*dy/height;
+    if(outward<0)continue;
+    const distance=Math.hypot(cx-sx,cy-sy);
+    const closer=Math.min(...anchors.map(([ax,ay])=>Math.hypot(cx-ax,cy-ay)));
+    const cost=distance+Math.max(0,distance-closer-3)*3+.20*Math.hypot(x,y);
+    if(cost<score){best={cx,cy,r};score=cost;}
+   }}
+   if(!best){
+     // Last resort at a very narrow table: keep all seat information readable,
+     // even if a symbol has to sit farther inward than its preferred slot.
+     for(let yy=25;yy<height-20;yy+=5)for(let xx=25;xx<width-20;xx+=5){
+       const rr=rect(xx,yy,w,h);
+       if(rr.left<4||rr.right>width-4||rr.top<4||rr.bottom>height-4||blockers.some(a=>intersects(rr,a,4)))continue;
+       const cc=Math.hypot(xx-sx,yy-sy);
+       if(cc<score){best={cx:xx,cy:yy,r:rr};score=cc;}
+     }
+    }
+   if(!best){g.style.visibility='hidden';continue;}
+   g.style.left=best.cx+'px';g.style.top=best.cy+'px';
+   occupied.push(best.r);
+   const distance=Math.hypot(best.cx-sx,best.cy-sy);
+   if(distance>38){
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',sx);line.setAttribute('y1',sy);line.setAttribute('x2',best.cx);line.setAttribute('y2',best.cy);
+    leaders.append(line);
+   }
+  }
+ }
+ function resetTip(){if(active)active.removeAttribute('aria-describedby');active=null;tip.hidden=true;}
+ function rebuild(){
+  resetTip();
+  if(document.body.classList.contains('opening')){wrap.hidden=true;wrap.replaceChildren();$('cardLeaders').replaceChildren();return;}
+  wrap.hidden=false;
+  wrap.innerHTML=players.map(p=>{
+    const shown=grouping(p.name).filter(({n})=>cardMap[n].tone!=="red");if(!shown.length)return '';
+    return '<div class="public-marker-group" data-owner="'+p.name+'" role="group" aria-label="Cards in front of '+p.name+'" style="--lanes:'+Math.min(3,shown.length)+'">'+shown.map(({n,count,points})=>'<button class="public-card-symbol" data-kind="'+n+'" data-tone="'+cardMap[n].tone+'" data-card-seat="'+p.name+'" data-count="'+count+'" data-points="'+points+'" aria-label="'+n+' in front of '+p.name+(count>1?', '+count+' cards':'')+'" aria-haspopup="dialog">'+icon(n)+(n==="Matchmaker"&&pairs[p.name]?'<span class="symbol-pair" aria-hidden="true">'+pairs[p.name].tag+'</span>':'')+(count>1?'<span class="symbol-stack" aria-hidden="true">×'+count+'</span>':'')+'</button>').join('')+'</div>';
+  }).join('');
+  place();
+ }
+ function details(button){
+  const name=button.dataset.kind,owner=button.dataset.cardSeat,kind=cardMap[name],count=Number(button.dataset.count),points=Number(button.dataset.points);
+  return {name,owner,qualifier:kind.subtitle+' · '+owner,rule:kind.description,
+    status:name==='Matchmaker'&&pairs[owner]?'Pair '+pairs[owner].tag+' · Linked to '+pairs[owner].peer:name==='Stocks'?'Turns to skip: '+count:kind.tone==='red'?count+' '+(count===1?'card':'cards')+' · '+points+' '+(points===1?'accusation':'accusations')+' on this seat':count>1?count+' copies in front of '+owner:'Face-up in front of '+owner};
+ }
+ function showTip(button){
+  if(button===active)return;resetTip();
+  const d=details(button);active=button;
+  tip.innerHTML='<strong>'+d.name+'</strong><small>'+d.qualifier+'<br>'+d.status+'</small><span>'+d.rule+'</span>';
+  tip.hidden=false;button.setAttribute('aria-describedby','publicCardTip');
+  const box=button.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+  const protectedRects=statusBoxes();
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const mx=box.left+box.width/2,my=box.top+box.height/2;
+  const choices=[[mx,box.top-h/2-8],[mx,box.bottom+h/2+8],[box.right+w/2+9,my],[box.left-w/2-9,my]];
+  for(let dy=-160;dy<=160;dy+=16)for(let dx=-160;dx<=160;dx+=16)
+    if(dx||dy)choices.push([mx+dx,my+dy]);
+  let pos=null,min=Infinity;
+  for(const [x,y] of choices){
+   const px=clamp(x,w/2+7,innerWidth-w/2-7),py=clamp(y,h/2+7,innerHeight-h/2-7);
+   const r=rect(px,py,w,h);
+   if(intersects(r,box,5)||protectedRects.some(a=>intersects(r,a,4)))continue;
+   const cost=Math.hypot(px-mx,py-my);
+   if(cost<min){pos=[r.left,r.top];min=cost;}
+  }
+  if(!pos){resetTip();return;}
+  tip.style.left=pos[0]+'px';tip.style.top=pos[1]+'px';
+ }
+ wrap.addEventListener('mouseover',e=>{const b=e.target.closest('[data-card-seat]');if(b&&matchMedia('(hover:hover)').matches)showTip(b);});
+ wrap.addEventListener('mouseout',e=>{const b=e.target.closest('[data-card-seat]');if(b&&!b.contains(e.relatedTarget))resetTip();});
+ wrap.addEventListener('focusin',e=>{const b=e.target.closest('[data-card-seat]');if(b&&b.matches(':focus-visible'))showTip(b);});
+ wrap.addEventListener('focusout',resetTip);
+ wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){e.stopPropagation();resetTip();}});
+ wrap.addEventListener('click',e=>{
+  const b=e.target.closest('[data-card-seat]');if(!b)return;
+  const d=details(b);resetTip();
+  openDialog(d.name,'<div class="card-symbol-details"><div class="symbol-picture">'+icon(d.name)+'</div><span class="symbol-owner">'+d.qualifier+'</span><p>'+d.status+'</p><p>'+d.rule+'</p>'+
+    (d.name==='Stocks'?'<p class="stock-sim-note">Demo: advance to this seat’s next scheduled turn.</p><button class="primary" id="previewStocksTurn">Preview '+d.owner+'’s next turn</button>':'')+'</div>');
+  const step=$('previewStocksTurn');
+  if(step)step.onclick=()=>{
+   const stack=blue.get(d.owner)??[], i=stack.indexOf('Stocks');
+   if(i<0)return;
+   stack.splice(i,1);window.addDemoDiscard?.('Stocks');
+   const left=stack.filter(n=>n==='Stocks').length;
+   log.unshift([d.owner,null,null,'Skipped one turn due to Stocks. '+(left?left+' '+(left===1?'skip':'skips')+' left.':'No skips left.')]);
+   $('dialog').close();render();rebuild();
+  };
+ });
+ for(const id of ['openingButton','day','night','watch','roomPreview'])$(id).addEventListener(id==='roomPreview'?'change':'click',()=>queueMicrotask(rebuild));
+ new MutationObserver(rebuild).observe($('seats'),{childList:true});
+ window.repositionTableSymbols=place;
+ new ResizeObserver(()=>{place();resetTip();}).observe(stage);
+ addEventListener('scroll',resetTip,{passive:true});
+ const label=document.querySelector('.center .piles');
+ label.insertAdjacentHTML('afterend','<p class="symbol-preview-note">Symbols mark face-up effects</p>');
+ rebuild();
+})();
+</script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const book='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2.5-2.5-5.6-3-9-2v14c3.4-.9 6.5-.5 9 2 2.5-2.5 5.6-2.9 9-2V4c-3.4-1-6.5-.5-9 2Zm0 0v14M5.5 8.5c1.65-.15 2.75.12 4 .8m5-0.8c1.24-.66 2.35-.93 4-.8M5.5 12c1.65-.15 2.75.12 4 .8m5-0.8c1.24-.66 2.35-.93 4-.8"/></svg>';
+ const entries=[{"n": "Accusation", "family": "red", "rule": "Add 1 accusation to another player.", "timing": "Stays until cleared", "search": "accusation red add 1 accusation to another player. stays until cleared "}, {"n": "Evidence", "family": "red", "rule": "Add 3 accusations to another player. Abilities can change the value.", "timing": "Stays until cleared", "search": "evidence red add 3 accusations to another player. abilities can change the value. stays until cleared "}, {"n": "Witness", "family": "red", "rule": "Add 7 accusations to another player. Their reveal threshold still applies.", "timing": "Stays until cleared", "search": "witness red add 7 accusations to another player. their reveal threshold still applies. stays until cleared "}, {"n": "Alibi", "family": "green", "rule": "Remove up to 3 accusation points from another player.", "timing": "", "search": "alibi green remove up to 3 accusation points from another player.  "}, {"n": "Robbery", "family": "green", "rule": "Move hand cards from one other player to a different player. You cannot give them to yourself.", "timing": "", "search": "robbery green move hand cards from one other player to a different player. you cannot give them to yourself.  "}, {"n": "Arson", "family": "green", "rule": "Make another player discard their hand.", "timing": "", "search": "arson green make another player discard their hand.  "}, {"n": "Stocks", "family": "green", "rule": "The holder skips their next turn, then discards one Stocks. Two copies skip two turns.", "timing": "Stays until it triggers", "search": "stocks green the holder skips their next turn, then discards one stocks. two copies skip two turns. stays until it triggers "}, {"n": "Scapegoat", "family": "green", "rule": "Move the face-up table cards from one other seat to another. Do not move hands or Tryals.", "timing": "", "search": "scapegoat green move the face-up table cards from one other seat to another. do not move hands or tryals.  "}, {"n": "Curse", "family": "green", "rule": "Discard one face-up Blue card from another player, including the Black Cat if present.", "timing": "", "search": "curse green discard one face-up blue card from another player, including the black cat if present.  "}, {"n": "Asylum", "family": "blue", "rule": "The holder is protected from the direct Night attack while this card is in play.", "timing": "Stays face-up", "search": "asylum blue the holder is protected from the direct night attack while this card is in play. stays face-up "}, {"n": "Piety", "family": "blue", "rule": "Blocks directly played Red cards. Moving cards with Scapegoat can bypass it.", "timing": "Stays face-up", "search": "piety blue blocks directly played red cards. moving cards with scapegoat can bypass it. stays face-up "}, {"n": "Matchmaker", "family": "blue", "rule": "The matched players are linked. If one is killed at Night, the other normally goes out too.", "timing": "Stays face-up", "search": "matchmaker blue the matched players are linked. if one is killed at night, the other normally goes out too. stays face-up "}, {"n": "Black Cat", "family": "blue", "rule": "Its first holder starts. During Conspiracy, the Cat can force its holder to reveal a Tryal.", "timing": "Starts at Dawn", "search": "black cat blue its first holder starts. during conspiracy, the cat can force its holder to reveal a tryal. starts at dawn "}, {"n": "Conspiracy", "family": "event", "rule": "If the Cat is in play, reveal its holder’s Tryal as required. Then living seats pass one hidden Tryal around the table.", "timing": "Pause the turn", "search": "conspiracy event if the cat is in play, reveal its holder’s tryal as required. then living seats pass one hidden tryal around the table. pause the turn "}, {"n": "Night", "family": "event", "rule": "Pause play. Witches choose a target, the Guard chooses protection, then comes confession and the result.", "timing": "Pause the turn", "search": "night event pause play. witches choose a target, the guard chooses protection, then comes confession and the result. pause the turn "}, {"n": "Not a Witch", "family": "tryal", "rule": "This card does not grant a power or clear any Witch allegiance you already gained.", "timing": "Private until revealed", "search": "not a witch tryal this card does not grant a power or clear any witch allegiance you already gained. private until revealed "}, {"n": "Witch", "family": "tryal", "rule": "You join the Witch side when you receive this, even if it later moves. A revealed Witch Tryal eliminates its holder.", "timing": "Private until revealed", "search": "witch tryal you join the witch side when you receive this, even if it later moves. a revealed witch tryal eliminates its holder. private until revealed "}, {"n": "Guard", "family": "tryal", "rule": "While you hold this face-down, you may protect another player during Night. Revealing it ends its power.", "timing": "Private until revealed", "search": "guard tryal while you hold this face-down, you may protect another player during night. revealing it ends its power. private until revealed constable"}, {"n": "Moss", "family": "character", "rule": "Flour Dust. Evidence played against you adds only 1 accusation, not 3.", "timing": "Passive", "search": "moss character flour dust. evidence played against you adds only 1 accusation, not 3. passive millkeeper"}, {"n": "Fern", "family": "character", "rule": "Read the Clue. You may play an Alibi as a Witness worth 7 accusations instead.", "timing": "Choose on play", "search": "fern character read the clue. you may play an alibi as a witness worth 7 accusations instead. choose on play apothecary"}, {"n": "Rowan", "family": "character", "rule": "Collect the Parcels. When another player is eliminated, take their hand and face-up Blue cards. Never take their Tryals.", "timing": "On elimination", "search": "rowan character collect the parcels. when another player is eliminated, take their hand and face-up blue cards. never take their tryals. on elimination courier"}, {"n": "Bramble", "family": "character", "rule": "Back to the Archive. Twice per game, take up to 2 non-Black cards from the discard instead of taking your turn.", "timing": "Twice per game", "search": "bramble character back to the archive. twice per game, take up to 2 non-black cards from the discard instead of taking your turn. twice per game archivist"}, {"n": "Hazel", "family": "character", "rule": "Borrow a Stitch. Copy the nearest living player to your right. Change abilities when that neighbor changes.", "timing": "Passive", "search": "hazel character borrow a stitch. copy the nearest living player to your right. change abilities when that neighbor changes. passive seamstress"}, {"n": "Alder", "family": "character", "rule": "Built to Hold. It takes 8 accusations, not 7, to reveal one of your Tryals by accusation.", "timing": "Passive", "search": "alder character built to hold. it takes 8 accusations, not 7, to reveal one of your tryals by accusation. passive bridgekeeper"}, {"n": "Juniper", "family": "character", "rule": "Change the Story. Once per game, before you draw, privately reorder the deck within a time limit.", "timing": "Once per game", "search": "juniper character change the story. once per game, before you draw, privately reorder the deck within a time limit. once per game storyteller"}, {"n": "Clover", "family": "character", "rule": "House Rules. Robbery and Arson played against you are discarded without affecting you.", "timing": "Passive", "search": "clover character house rules. robbery and arson played against you are discarded without affecting you. passive innkeeper"}, {"n": "Pip", "family": "character", "rule": "Ring Twice. If your Accusation card forces a Tryal reveal, you may draw 2 before the reveal and use them this turn.", "timing": "On final Accusation", "search": "pip character ring twice. if your accusation card forces a tryal reveal, you may draw 2 before the reveal and use them this turn. on final accusation bellrunner"}, {"n": "Sorrel", "family": "character", "rule": "Slip Away. After forcing a Tryal reveal through accusations, you may clear all accusations against you.", "timing": "On reveal", "search": "sorrel character slip away. after forcing a tryal reveal through accusations, you may clear all accusations against you. on reveal cobbler"}, {"n": "Sage", "family": "character", "rule": "Aftercare. When another player’s Tryal is revealed, you may draw 1. Skip draws from elimination or confession reveals.", "timing": "On reveal", "search": "sage character aftercare. when another player’s tryal is revealed, you may draw 1. skip draws from elimination or confession reveals. on reveal midwife"}, {"n": "Reed", "family": "character", "rule": "Quiet Lantern. Once per game, gain confession protection at Night without revealing your own Tryal.", "timing": "Once per game", "search": "reed character quiet lantern. once per game, gain confession protection at night without revealing your own tryal. once per game lanternwright"}, {"n": "Thistle", "family": "character", "rule": "One More Basket. If both cards in your normal draw are Accusation cards, show them and draw a third.", "timing": "On draw", "search": "thistle character one more basket. if both cards in your normal draw are accusation cards, show them and draw a third. on draw orchard keeper"}, {"n": "Willow", "family": "character", "rule": "Safe Crossing. The Black Cat cannot force you to reveal a Tryal. Matchmaker cannot eliminate you through a linked player.", "timing": "Passive", "search": "willow character safe crossing. the black cat cannot force you to reveal a tryal. matchmaker cannot eliminate you through a linked player. passive ferrykeeper"}, {"n": "Ash", "family": "character", "rule": "Call the Hearing. You may reveal a Tryal early when your play brings the target to 6 or 7 and a normal reveal did not trigger.", "timing": "On accusation", "search": "ash character call the hearing. you may reveal a tryal early when your play brings the target to 6 or 7 and a normal reveal did not trigger. on accusation magistrate"}];
+ const art={"Accusation": "assets/webp-b4a70dbef959.webp", "Evidence": "assets/webp-274f09e52b51.webp", "Witness": "assets/webp-4acdf85db313.webp", "Alibi": "assets/webp-64ee358fa7bf.webp", "Robbery": "assets/webp-41f27a4d95d9.webp", "Arson": "assets/webp-d328566de68e.webp", "Stocks": "assets/webp-929e4963d2ae.webp", "Scapegoat": "assets/webp-837fb035f5b3.webp", "Curse": "assets/webp-d105074233a3.webp", "Asylum": "assets/webp-a58cc7924cfc.webp", "Piety": "assets/webp-c5779a382b76.webp", "Matchmaker": "assets/webp-d05d4f39ca62.webp", "Black Cat": "assets/webp-99f095762da3.webp", "Conspiracy": "assets/webp-077f79fa340a.webp", "Night": "assets/webp-d6aa62d1b704.webp", "Not a Witch": "assets/webp-182d6fc5142d.webp", "Witch": "assets/webp-50ec0db1adf0.webp", "Guard": "assets/webp-16e06ac7222b.webp", "Moss": "assets/webp-db17568c04d8.webp", "Fern": "assets/webp-72479ce9656d.webp", "Rowan": "assets/webp-5cfbf6054400.webp", "Bramble": "assets/webp-6abc37ca593f.webp", "Hazel": "assets/webp-df0a883ea7b2.webp", "Alder": "assets/webp-76dbe254dac7.webp", "Juniper": "assets/webp-6860a96d90bf.webp", "Clover": "assets/webp-196d82591d17.webp", "Pip": "assets/webp-9bd6b2785f7f.webp", "Sorrel": "assets/webp-577d8fe56da2.webp", "Sage": "assets/webp-776b70b0a2a0.webp", "Reed": "assets/webp-4be3836ef423.webp", "Thistle": "assets/webp-aa04d1eca140.webp", "Willow": "assets/webp-bd7d91fee0e6.webp", "Ash": "assets/webp-6e08b109ad7b.webp"};
+ const words={red:"Red · Accusation",blue:"Blue · Stays in play",green:"Green · Action",event:"Black · Event",tryal:"Tryal",character:"Public character ability"};
+ const filters={all:"All cards",playing:"Playing",tryal:"Tryals",character:"Characters"};
+ document.querySelector('.status').insertAdjacentHTML('beforeend','<button class="guide-entry" id="openGuide" aria-label="Open card guide" aria-haspopup="dialog" title="Card guide">'+book+'<span>Card guide</span></button>');
+ document.body.insertAdjacentHTML('beforeend','<dialog class="dialog" id="fieldGuide" aria-labelledby="guideTitle"><section class="guide-panel"><header class="guide-top"><div class="guide-heading"><div><small class="eyebrow">Ashen Hollow · Reference</small><h2 id="guideTitle">Card Guide</h2></div><button class="quiet" id="closeGuide" aria-label="Close card guide">Close</button></div><p class="guide-context">Card effects and character abilities. Some are design previews, not active playtest rules.</p><label class="guide-search">Search cards<input id="guideQuery" type="search" placeholder="Try Asylum, Stocks, or Reed" autocomplete="off"></label><nav class="guide-tabs" aria-label="Card categories">'+Object.entries(filters).map(([key,name])=>'<button type="button" class="guide-filter" data-guide-filter="'+key+'" aria-pressed="false">'+name+'</button>').join('')+'</nav></header><div class="guide-results" id="guideResults" tabindex="0" aria-label="Card guide results"><p class="guide-results-count" id="guideResultCount" role="status"></p><div id="guideList"></div></div></section></dialog>');
+ let filter='all';
+ const group=f=>f==='tryal'||f==='character'?f:'playing';
+ const escape=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ function list(){
+  const tokens=$('guideQuery').value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
+  const rows=entries.filter(x=>(filter==='all'||group(x.family)===filter)&&tokens.every(t=>x.search.includes(t)));
+  $('guideResultCount').textContent=rows.length+' '+(rows.length===1?'card':'cards');
+  $('guideList').innerHTML=rows.length?rows.map(x=>'<article class="guide-item" data-family="'+x.family+'">'+(art[x.n]?'<img alt="" class="guide-art" src="'+art[x.n]+'">':'<div class="guide-art">'+book+'</div>')+'<div><h3>'+escape(x.n)+'</h3><span class="guide-tag">'+words[x.family]+(x.timing?' · '+escape(x.timing):'')+'</span><p class="guide-effect">'+escape(x.rule)+'</p></div></article>').join(''):'<p class="guide-effect">No cards match that search. Try a name or a different category.</p>';
+  $('guideResults').scrollTop=0;
+  $('fieldGuide').querySelectorAll('[data-guide-filter]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.guideFilter===filter));
+ }
+ $('openGuide').onclick=()=>{
+  $('guideQuery').value='';filter='all';list();$('fieldGuide').showModal();
+  // Do not pop the software keyboard on open. Search starts when requested.
+  $('closeGuide').focus({preventScroll:true});
+ };
+ $('closeGuide').onclick=()=>$('fieldGuide').close();
+ $('fieldGuide').addEventListener('click',e=>{if(e.target===$('fieldGuide'))$('fieldGuide').close();});
+ $('guideQuery').oninput=list;
+ $('fieldGuide').querySelectorAll('[data-guide-filter]').forEach(btn=>btn.onclick=()=>{filter=btn.dataset.guideFilter;list();});
+ const mobile=matchMedia('(max-width:760px)'),arena=$('stage'),center=arena.querySelector('.center');
+ const piles=arena.querySelector('.piles'),stock=piles.firstElementChild;
+ stock.classList.add('original-draw');const copy=stock.querySelector('.stack').outerHTML;
+ stock.insertAdjacentHTML('afterend','<button class="deck-action" id="deckTap" aria-label="Draw two cards and pass" hidden>'+copy+'<span class="deck-caption" id="deckCaption">Draw deck</span></button>');
+ piles.insertAdjacentHTML('afterend','<button class="deck-end" id="deckEndTurn" hidden>End turn</button>');
+ function adjust(){
+  document.body.classList.toggle('phone-table-actions',mobile.matches);
+  $('deckTap').hidden=!mobile.matches;
+  $('deckTap').disabled=$('draw').disabled;
+  $('deckCaption').textContent=$('draw').disabled?'Draw deck':'Draw 2';
+  $('deckEndTurn').hidden=!mobile.matches||$('end').disabled;
+  center.classList.toggle('deck-editing',!$('deckEndTurn').hidden);
+  window.repositionTableSymbols?.();
+ }
+ $('deckTap').onclick=()=>{
+  if($('draw').disabled||!mobile.matches)return;
+  openDialog('Draw 2 cards?', '<p class="draw-confirm-text">You’ll draw two cards and end your turn. You can’t play a card on this turn after drawing.</p><button class="primary" id="doDeckDraw">Draw 2 and pass</button>');
+  $('close').textContent='Cancel';
+  $('doDeckDraw').onclick=()=>{if(!$('draw').disabled){$('dialog').close();$('draw').click();adjust();}};
+ };
+ $('dialog').addEventListener('close',()=>{$('close').textContent='Close';});
+ $('deckEndTurn').onclick=()=>{if(mobile.matches&&!$('end').disabled)$('end').click();adjust();};
+ const monitor=new MutationObserver(adjust);
+ for(const id of ['draw','end'])monitor.observe($(id),{attributes:true,attributeFilter:['disabled']});
+ mobile.addEventListener('change',adjust);
+ adjust();
+})();
+</script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const other={"Moss": {"name": "Flour Dust", "rule": "Evidence played against you adds only 1 accusation, not 3.", "timing": "Passive"}, "Fern": {"name": "Read the Clue", "rule": "You may play an Alibi as a Witness worth 7 accusations instead.", "timing": "Choose on play"}, "Rowan": {"name": "Collect the Parcels", "rule": "When another player is eliminated, take their hand and face-up Blue cards. Never take their Tryals.", "timing": "On elimination"}, "Bramble": {"name": "Back to the Archive", "rule": "Twice per game, take up to 2 non-Black cards from the discard instead of taking your turn.", "timing": "Twice per game"}, "Hazel": {"name": "Borrow a Stitch", "rule": "Copy the nearest living player to your right. Change abilities when that neighbor changes.", "timing": "Passive"}, "Alder": {"name": "Built to Hold", "rule": "It takes 8 accusations, not 7, to reveal one of your Tryals by accusation.", "timing": "Passive"}, "Juniper": {"name": "Change the Story", "rule": "Once per game, before you draw, privately reorder the deck within a time limit.", "timing": "Once per game"}, "Clover": {"name": "House Rules", "rule": "Robbery and Arson played against you are discarded without affecting you.", "timing": "Passive"}, "Pip": {"name": "Ring Twice", "rule": "If your Accusation card forces a Tryal reveal, you may draw 2 before the reveal and use them this turn.", "timing": "On final Accusation"}, "Sorrel": {"name": "Slip Away", "rule": "After forcing a Tryal reveal through accusations, you may clear all accusations against you.", "timing": "On reveal"}, "Sage": {"name": "Aftercare", "rule": "When another player’s Tryal is revealed, you may draw 1. Skip draws from elimination or confession reveals.", "timing": "On reveal"}, "Reed": {"name": "Quiet Lantern", "rule": "Once per game, gain confession protection at Night without revealing your own Tryal.", "timing": "Once per game"}, "Thistle": {"name": "One More Basket", "rule": "If both cards in your normal draw are Accusation cards, show them and draw a third.", "timing": "On draw"}, "Willow": {"name": "Safe Crossing", "rule": "The Black Cat cannot force you to reveal a Tryal. Matchmaker cannot eliminate you through a linked player.", "timing": "Passive"}, "Ash": {"name": "Call the Hearing", "rule": "You may reveal a Tryal early when your play brings the target to 6 or 7 and a normal reveal did not trigger.", "timing": "On accusation"}};
+ const maxes={Reed:1,Juniper:1,Bramble:2};
+ const visibleDemoUsage={Bramble:1,Juniper:0};
+ const icons={
+  Reed:'<path d="M9 8V6a3 3 0 0 1 6 0v2M7 8h10l1 10H6l1-10Zm0 11h10m-5-9c2 3 3 4 3 5a3 3 0 0 1-6 0c0-1 1-3 3-5Z"/>',
+  Moss:'<path d="m12 3 7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7l7-4Zm-4 8 2 2 5-5"/>',
+  Fern:'<circle cx="10" cy="10" r="5"/><path d="m14 14 5 5m-11-9 2 2 3-4"/>',
+  Rowan:'<path d="M4 7 12 3l8 4v10l-8 4-8-4V7Zm0 0 8 4 8-4m-8 4v10m-3-15 8 4v4"/>',
+  Bramble:'<path d="M4 5h16v14H4zM7 8h10m-10 4h10m-10 4h5"/>',
+  Hazel:'<path d="m5 4 15 15M4 12l8-8m0 16 8-8M8 12l4 4m0-8 4 4"/>',
+  Alder:'<path d="M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M3 13h18M12 6v4"/>',
+  Juniper:'<path d="M3 6c4-2 7-1 9 2 2-3 5-4 9-2v12c-4-1-7 0-9 2-2-2-5-3-9-2V6Zm9 2v12"/>',
+  Clover:'<path d="M4 9 12 4l8 5v11H4V9Zm5 11v-6h6v6m-8-9h10"/>',
+  Pip:'<path d="M4 16h16l-2-2v-4a6 6 0 0 0-12 0v4l-2 2Zm6 3a2 2 0 0 0 4 0"/>',
+  Sage:'<path d="M12 20S4 15 4 9c2-4 6-4 8 0 2-4 6-4 8 0 0 6-8 11-8 11Z"/>',
+  Willow:'<path d="M3 15c2 0 3-2 6-2s4 2 7 2 4-2 5-2M3 19c2 0 3-2 6-2s4 2 7 2 4-2 5-2M6 9h12l-2 3h-8L6 9Zm6 0V4"/>'
+ };
+ const svg=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[n]??'<path d="m12 3 8 9-8 9-8-9 8-9Z"/>')+'</svg>';
+ const stage=$('stage'), owners=$('seats');
+ stage.insertAdjacentHTML('beforeend','<div id="seatSkills" class="seat-skills-layer" role="group" aria-label="Public character skills"></div>');
+ document.body.insertAdjacentHTML('beforeend','<div id="abilityTip" class="ability-tooltip" role="tooltip" hidden></div>');
+ const layer=$('seatSkills'), tip=$('abilityTip');
+ const ownButton=$('compactLantern'), skillGroup=$('skillGroup'), wood=$('compactAvatar'), widget=wood.parentElement;
+ widget.insertBefore(skillGroup,wood);
+ ownButton.insertAdjacentHTML('beforeend','<span class="hud-budget" id="hudSkillBudget" aria-hidden="true">1/1</span>');
+ let active=null;
+ const clearTip=()=>{if(active)active.removeAttribute('aria-describedby');active=null;tip.hidden=true;};
+ const remaining=n=>maxes[n]==null?null:n==='Reed'?(ownButton.dataset.state==='spent'?0:1):maxes[n]-(visibleDemoUsage[n]??0);
+ function leftText(n){
+  const nLeft=remaining(n);
+  return nLeft==null?'':nLeft+' of '+maxes[n]+' '+(maxes[n]===1?'use':'uses')+' left';
+ }
+ const bound=(x,y,w,h)=>({left:x-w/2,right:x+w/2,top:y-h/2,bottom:y+h/2});
+ const hit=(a,b,g=0)=>a.left<b.right+g&&a.right>b.left-g&&a.top<b.bottom+g&&a.bottom>b.top-g;
+ const labels=()=>[...owners.querySelectorAll('.badge,.chit,.name,.tryal-tally')].map(e=>e.getBoundingClientRect());
+ function arrange(){
+  if(layer.hidden)return;
+  const board=stage.getBoundingClientRect();
+  for(const btn of layer.children){
+   const seat=owners.querySelector('[data-seat="'+btn.dataset.skillOwner+'"]');
+   const portrait=seat?.querySelector('.badge')?.getBoundingClientRect();
+   const accusation=seat?.querySelector('.chit')?.getBoundingClientRect();
+   if(!portrait||!accusation)continue;
+   // Mirror the accusation badge across the portrait's vertical center line.
+   const x=portrait.left+portrait.right-(accusation.left+accusation.right)/2;
+   const y=(accusation.top+accusation.bottom)/2;
+   btn.style.left=(x-board.left-stage.clientLeft)+'px';
+   btn.style.top=(y-board.top-stage.clientTop)+'px';
+   btn.style.setProperty('--paint-size',accusation.width+'px');
+  }
+  window.repositionTableSymbols?.();
+ }
+ function updateBudget(){
+  const left=remaining('Reed'), n=$('hudSkillBudget');
+  n.textContent=left+'/1';n.dataset.empty=String(!left);
+  ownButton.setAttribute('aria-label','Quiet Lantern, '+leftText('Reed'));
+  const hud=$('compactSkillState');
+  hud.textContent=({ready:'Ready now',waiting:'Available at Night',spent:'Used this match'}[ownButton.dataset.state])+' · '+leftText('Reed');
+ }
+ function rebuild(){
+  clearTip();updateBudget();
+  if(document.body.classList.contains('opening')){layer.hidden=true;layer.replaceChildren();window.repositionTableSymbols?.();return;}
+  layer.hidden=false;
+  layer.innerHTML=players.map(p=>{
+   const x=other[p.name],left=remaining(p.name);if(!x)return '';
+   return '<button type="button" class="seat-skill" data-skill-owner="'+p.name+'" data-spent="'+(left===0)+'" aria-haspopup="dialog" aria-label="'+p.name+' skill: '+x.name+(left===null?'':', '+leftText(p.name))+'">'+svg(p.name)+(left===null?'':'<span class="skill-budget" data-empty="'+(left===0)+'" aria-hidden="true">'+left+'/'+maxes[p.name]+'</span>')+'</button>';
+  }).join('');
+  arrange();
+ }
+ function show(btn){
+  if(active===btn)return;clearTip();active=btn;
+  const n=btn.dataset.skillOwner,x=other[n];
+  tip.innerHTML='<strong>'+x.name+'</strong><small>'+n+' · '+x.timing+(leftText(n)?' · '+leftText(n):'')+'</small><span>'+x.rule+'</span>';
+  tip.hidden=false;btn.setAttribute('aria-describedby','abilityTip');
+  const r=btn.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight, c=(r.left+r.right)/2, mid=(r.top+r.bottom)/2;
+  const safe=labels(), clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  const pivots=[[c,r.top-h/2-7],[c,r.bottom+h/2+7],[r.right+w/2+8,mid],[r.left-w/2-8,mid]];
+  for(let dy=-130;dy<=130;dy+=13)for(let dx=-130;dx<=130;dx+=13)pivots.push([c+dx,mid+dy]);
+  let best=null,score=Infinity;
+  for(const [X,Y] of pivots){
+   const cx=clamp(X,w/2+7,innerWidth-w/2-7),cy=clamp(Y,h/2+7,innerHeight-h/2-7),box=bound(cx,cy,w,h);
+   if(hit(box,r,5)||safe.some(o=>hit(box,o,3)))continue;
+   const cost=Math.hypot(cx-c,cy-mid);
+   if(cost<score){score=cost;best=box;}
+  }
+  if(!best){clearTip();return;}tip.style.left=best.left+'px';tip.style.top=best.top+'px';
+ }
+ layer.addEventListener('mouseover',e=>{const b=e.target.closest('[data-skill-owner]');if(b&&matchMedia('(hover:hover)').matches)show(b);});
+ layer.addEventListener('mouseout',e=>{const b=e.target.closest('[data-skill-owner]');if(b&&!b.contains(e.relatedTarget))clearTip();});
+ layer.addEventListener('focusin',e=>{if(e.target.matches('[data-skill-owner]:focus-visible'))show(e.target);});
+ layer.addEventListener('focusout',clearTip);
+ layer.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){e.stopPropagation();clearTip();}});
+ layer.addEventListener('click',e=>{
+  const b=e.target.closest('[data-skill-owner]');if(!b)return;
+  const n=b.dataset.skillOwner,x=other[n];clearTip();
+  if(n==='Reed'){ownButton.click();return;}
+  const count=leftText(n);
+  openDialog(x.name,'<div class="ability-details"><div class="ability-sign">'+svg(n)+'</div><span class="ability-meta">'+n+' · '+x.timing+'</span><p>'+x.rule+'</p>'+
+   (count?'<span class="ability-balance">'+count+'</span>':'')+'<p>Public ability preview. This does not show their side or private choices.</p></div>');
+ });
+ for(const id of ['openingButton','day','night','watch','roomPreview'])$(id).addEventListener(id==='roomPreview'?'change':'click',()=>queueMicrotask(rebuild));
+ new MutationObserver(rebuild).observe(owners,{childList:true});
+ new MutationObserver(rebuild).observe(ownButton,{attributes:true,attributeFilter:['data-state']});
+ new ResizeObserver(()=>{arrange();clearTip();}).observe(stage);
+ addEventListener('scroll',clearTip,{passive:true});
+ document.fonts.ready.then(arrange);
+ rebuild();
+})();
+</script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const discarded=new Map([['Alibi',1]]), reveals=new Map();
+ const manager=document.querySelector('.center');
+ const discard=manager.querySelector('.piles .discard');
+ discard.parentElement.outerHTML='<button class="pile-inspect" id="openDiscard" aria-label="Inspect discard pile" aria-haspopup="dialog"><span class="discard" aria-hidden="true"><b id="onTableDiscardCount">1</b></span><span>Discard</span></button>';
+ manager.insertAdjacentHTML('beforeend','<button class="primary table-reveal" id="reopenReveal" hidden>Reveal a Tryal</button>');
+ document.body.insertAdjacentHTML('beforeend','<dialog class="dialog" id="discardBook" aria-labelledby="discardBookTitle"><section class="discard-content"><div class="discard-title-row"><div><span class="eyebrow">Face-up cards · Public</span><h2 id="discardBookTitle">Discard pile</h2></div><button type="button" class="quiet" id="closeDiscard" aria-label="Close discard pile">Close</button></div><p id="discardTotal" role="status"></p><ul id="discardRows" aria-label="Discarded card types"></ul><p class="discard-explain">One row per card type. This is the current pile, not a history of every card played.</p></section></dialog>');
+ let pending=null;
+ window.extraDemoReveals=name=>reveals.get(name)??0;
+ window.hasPendingDemoReveal=()=>!!pending;
+ window.addDemoDiscard=name=>{
+  discarded.set(name,(discarded.get(name)??0)+1);
+  showPile();
+ };
+ function showPile(){
+  const total=[...discarded.values()].reduce((sum,n)=>sum+n,0);
+  $('onTableDiscardCount').textContent=String(total);
+  $('openDiscard').setAttribute('aria-label','Inspect discard pile: '+total+' '+(total===1?'card':'cards'));
+  if(!$('discardBook').open)return;
+  $('discardTotal').textContent=total+' '+(total===1?'card':'cards')+' in the discard pile';
+  $('discardRows').innerHTML=[...discarded.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([name,count])=>
+   '<li>'+(assets['card-'+name+'.webp']?'<img alt="" src="'+assets['card-'+name+'.webp']+'">':'<span class="pile-sigil" aria-hidden="true">◇</span>')+
+    '<strong>'+name+'</strong><span class="discard-count" aria-label="'+count+' '+(count===1?'copy':'copies')+'">×'+count+'</span></li>').join('');
+ }
+ $('openDiscard').onclick=()=>{$('discardBook').showModal();showPile();$('closeDiscard').focus({preventScroll:true});};
+ $('closeDiscard').onclick=()=>$('discardBook').close();
+ $('discardBook').addEventListener('click',e=>{if(e.target===$('discardBook'))$('discardBook').close();});
+ function showTryals(){
+  if(!pending||mode!=='day')return;
+  const name=pending;
+  const seat=$('seats').querySelector('[data-seat="'+name+'"] .tryal-tally');
+  const hidden=Number(seat?.getAttribute('aria-label').match(/(\d+) hidden/)?.[1]??1);
+  openDialog('Reveal a Tryal','<p>'+name+' reached 7 accusations. Choose one face-down Tryal. The red cards stay on the table until you reveal it.</p>'+
+   '<div class="tryal-choice-preview">'+Array.from({length:hidden||1},(_,i)=>'<button class="primary" data-sample-reveal="'+i+'">Reveal Tryal '+(i+1)+'</button>').join('')+'</div>');
+  $('dialogInfo').querySelectorAll('[data-sample-reveal]').forEach(button=>{button.onclick=()=>{
+    if(pending!==name)return;
+    const removed=window.clearDemoRed?.(name)??[];
+    removed.forEach(window.addDemoDiscard);
+    const p=get(name);p.total=0;reveals.set(name,(reveals.get(name)??0)+1);
+    log.unshift([name,null,null,'Revealed Not a Witch. '+removed.length+' accusation cards went to discard']);
+    pending=null;$('reopenReveal').hidden=true;$('dialog').close();render();
+  };});
+ }
+ window.planDemoReveal=(card,name,total)=>{
+  if(total<7||!['Evidence','Accusation','Witness'].includes(card))return;
+  pending=name;$('reopenReveal').hidden=false;
+  requestAnimationFrame(showTryals);
+ };
+ $('reopenReveal').onclick=showTryals;
+ showPile();
+})();
+</script>
+</html>

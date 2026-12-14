@@ -8,7 +8,9 @@ A browser-based multiplayer social deduction card game project focused on allowi
 - PostgreSQL later, for persistence
 
 ## Status
-**Friends Playtest v0.6.** Four humans can play from First Dawn through table-card plays, Conspiracy, and repeated Day and Night cycles to an explicit winner. The shorter opening and scripted training modes are still available.
+**Four-player playtest.** Four humans can play from First Dawn through table-card plays, Conspiracy, and repeated Day and Night cycles to an explicit winner. The shorter opening and scripted training modes are still available. The separate 4–12-seat design preview does not change the live room capacity.
+
+See the [launch readiness checklist](docs/launch-readiness.md) and the [offline design preview](docs/design-preview/README.md).
 
 ## Run a Wi-Fi playtest (Windows, macOS or Linux)
 Only the host installs anything. You need Python 3.12 and Node.js 22 or newer on that computer. From the repository root:
@@ -64,7 +66,7 @@ npm run test:e2e
 
 The browser suite verifies a four-seat Dawn, a private Cat placement, clockwise turns, the private left-neighbor Conspiracy exchange, the Black Cat’s movement and removal, and the small-deck circuit through secret Night choices, confession, and Day 2 with both a save and an elimination. It also regression-tests the earlier training round. It uses independent desktop and Pixel-sized browser sessions and checks seat refresh and private views. One test-only starting deal drives a repeatable tactical-card scenario; the production entry point always shuffles. The suite also verifies Wi-Fi invite fallback, a private HTTPS room, reconnect on a phone-sized browser, and a four-seat match ending. A physical-device or cross-network test is still a separate check.
 
-For development: run `python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000` and `npm --prefix frontend run dev` in another terminal. Expect unmerged changes on a review branch.
+For development: run `python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000` and `npm --prefix frontend run dev` in another terminal. The production build serves the frontend from the same origin.
 
 ## Start here
 - [Game Design Document](docs/game_design.md)
