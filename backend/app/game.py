@@ -3,11 +3,24 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from secrets import SystemRandom
-from typing import Literal
+from typing import Literal, NotRequired, TypedDict
 
 Phase = Literal["lobby", "dawn", "day", "tryal", "conspiracy_reveal", "conspiracy_pass",
                 "night", "confession", "morning", "complete", "match_over"]
 Mode = Literal["opening", "scripted", "match"]
+EventKind = Literal["table", "turn", "card", "draw", "reveal", "cat", "night", "dawn"]
+
+
+class PublicEvent(TypedDict):
+    id: int
+    text: str
+    kind: EventKind
+    day: int
+    actor: NotRequired[int]
+    target: NotRequired[int]
+    source: NotRequired[int]
+
+
 NIGHT_CARD = ("special-night", "night")
 CONSPIRACY_CARD = ("special-conspiracy", "conspiracy")
 BLACK_CAT_CARD = ("special-black-cat", "black_cat")
@@ -64,7 +77,7 @@ class Table:
     protection: int | None = None
     deadline_ms: int | None = None
     outcome: dict | None = None
-    log: list[dict] = field(default_factory=list)
+    log: list[PublicEvent] = field(default_factory=list)
     played: bool = False
     mode: Mode | None = None
     active: int | None = None
@@ -86,9 +99,18 @@ class Table:
     conspiracy_received: dict[int, str] = field(default_factory=dict)
     accepted: dict[tuple[int, str], None] = field(default_factory=dict)
 
-    def event(self, text: str) -> None:
+    def event(self, text: str, *, kind: EventKind = "table", actor: int | None = None,
+              target: int | None = None, source: int | None = None) -> None:
+        """Append a confirmed public event, never a private choice or hand card ID."""
         self.revision += 1
-        self.log.append({"id": self.revision, "text": text})
+        public: PublicEvent = {"id": self.revision, "text": text, "kind": kind, "day": self.day_number}
+        if actor is not None:
+            public["actor"] = actor
+        if target is not None:
+            public["target"] = target
+        if source is not None:
+            public["source"] = source
+        self.log.append(public)
 
     def add_seat(self, name: str, token: str) -> int:
         if self.phase != "lobby" or len(self.seats) >= 4:
@@ -117,7 +139,7 @@ class Table:
             s.tryals = [first, "Not a Witch"]
         self.seats[1].accusations = 4
         self.phase, self.active = "day", 0
-        self.event(f"Day 1. {self.seats[0].name} goes first. The fixture begins with four accusations on {self.seats[1].name}.")
+        self.event(f"Day 1. {self.seats[0].name} goes first. The fixture begins with four accusations on {self.seats[1].name}.", kind="turn", actor=0)
 
     def start_opening(self, deadline_ms: int, mode: Mode = "opening") -> None:
         if len(self.seats) != 4:
@@ -157,7 +179,7 @@ class Table:
         self.black_cat, self.active = holder, holder
         self.phase, self.deadline_ms = "day", None
         chosen = self.seats[holder].name
-        self.event(f"The Black Cat sits with {chosen}. {chosen} takes the first turn.")
+        self.event(f"The Black Cat sits with {chosen}. {chosen} takes the first turn.", kind="cat")
 
     def finish_day_turn(self) -> None:
         assert self.active is not None
@@ -171,7 +193,7 @@ class Table:
             following = (previous + step) % len(self.seats)
             if following not in self.turns_finished and self.seats[following].alive:
                 self.active = following
-                self.event(f"{self.seats[following].name} takes the next turn.")
+                self.event(f"{self.seats[following].name} takes the next turn.", kind="turn", actor=following)
                 return
         self.active, self.phase = None, "complete"
         self.event("First Day complete. Every remaining player has taken one turn.")
@@ -217,7 +239,7 @@ class Table:
             which = (previous + step) % len(self.seats)
             if self.seats[which].alive:
                 self.active = which
-                self.event(f"{self.seats[which].name} takes the next turn.")
+                self.event(f"{self.seats[which].name} takes the next turn.", kind="turn", actor=which)
                 return
         raise RuleError("No players remain.")
 
@@ -309,7 +331,8 @@ class Table:
             self.move_table(source, target_id)
             self.discard.append(card)
             names = ", ".join(CARDS[k][0] for k in moving)
-            self.event(f"{player.name} played Scapegoat: moved {names} from {self.seats[source].name} to {self.seats[target_id].name}.")
+            self.event(f"{player.name} played Scapegoat: moved {names} from {self.seats[source].name} to {self.seats[target_id].name}.",
+                       kind="card", actor=actor, source=source, target=target_id)
         elif target_id not in targets:
             if kind in RED:
                 raise RuleError("Piety blocks direct red cards on that seat.")
@@ -320,19 +343,22 @@ class Table:
                 raise RuleError("Choose a Blue card currently at that seat.")
             self.remove_blue(target_id, removed)
             self.discard.append(card)
-            self.event(f"{player.name} played Curse: discarded {CARDS[removed[1]][0]} from {self.seats[target_id].name}.")
+            self.event(f"{player.name} played Curse: discarded {CARDS[removed[1]][0]} from {self.seats[target_id].name}.",
+                       kind="card", actor=actor, target=target_id)
         elif kind in BLUE:
             if kind == "black_cat":
                 self.black_cat = target_id
             else:
                 self.seats[target_id].blue_cards.append(card)
-            self.event(f"{player.name} placed {name} with {self.seats[target_id].name}.")
+            self.event(f"{player.name} placed {name} with {self.seats[target_id].name}.",
+                       kind="card", actor=actor, target=target_id)
         else:
             target = self.seats[target_id]
             before = target.accusations
             self.update_pressure(target, card, change)
             self.check_accusation_threshold(target_id)
-            self.event(f"{player.name} played {name} on {target.name}: {before} → {target.accusations} accusations.")
+            self.event(f"{player.name} played {name} on {target.name}: {before} → {target.accusations} accusations.",
+                       kind="card", actor=actor, target=target_id)
         player.hand.remove(card)
         self.played = True
 
@@ -425,7 +451,8 @@ class Table:
         face = target.tryals[slot]
         target.revealed.add(slot)
         drawer = self.seats[self.interrupted_seat]
-        self.event(f"{drawer.name} revealed {target.name}’s Tryal {slot + 1} through the Black Cat: {face}.")
+        self.event(f"{drawer.name} revealed {target.name}’s Tryal {slot + 1} through the Black Cat: {face}.",
+                   kind="reveal", actor=self.interrupted_seat, target=self.black_cat)
         # This reveal is not an accusation threshold: red cards stay unless the player is out.
         if face == "Witch" or len(target.revealed) == len(target.tryals):
             self.eliminate(target_id)
@@ -492,20 +519,21 @@ class Table:
                 self.confessions.clear()
                 self.phase, self.secret_step = "night", "witch"
                 self.secret_deadline_ms, self.deadline_ms = now_ms + slot_ms, now_ms + 2 * slot_ms
-                self.event(f"{player.name} drew Night. Their turn is paused.")
+                self.event(f"{player.name} drew Night. Their turn is paused.", kind="night")
                 return
             if card == CONSPIRACY_CARD:
                 self.discard.append(card)
                 self.conspiracy_picks.clear()
                 self.conspiracy_received.clear()
-                self.event(f"{player.name} drew Conspiracy. Their turn is paused.")
+                self.event(f"{player.name} drew Conspiracy. Their turn is paused.", kind="draw", actor=self.interrupted_seat)
                 if self.black_cat is not None:
                     self.phase, self.deadline_ms = "conspiracy_reveal", now_ms + conspiracy_ms
                 else:
                     self.begin_conspiracy_pass(now_ms, conspiracy_ms)
                 return
             player.hand.append(card)
-            self.event(f"{player.name} finished the interrupted draw." if resumed else f"{player.name} drew a card.")
+            self.event(f"{player.name} finished the interrupted draw." if resumed else f"{player.name} drew a card.",
+                       kind="draw", actor=self.interrupted_seat)
         if player.alive and self.pending_draws:
             self.event("No ordinary cards were available to finish the interrupted draw.")
         previous = self.interrupted_seat
@@ -561,7 +589,7 @@ class Table:
                 self.eliminate(self.attack)
                 kind, text = "eliminated", f"{victim.name} was eliminated. Their remaining Tryals are revealed."
         self.outcome = {"kind": kind, "target": self.attack, "text": text}
-        self.event(text)
+        self.event(text, kind="dawn")
         self.check_winner()
 
     def resume_match(self, now_ms: int, slot_ms: int, conspiracy_ms: int) -> None:
@@ -578,7 +606,7 @@ class Table:
             self.attack = 1
         if self.seats[2].bot:
             self.protection = 1 if self.preset == "guard_save" else 0
-        self.event("The village sleeps. Secret choices close when the bell rings.")
+        self.event("The village sleeps. Secret choices close when the bell rings.", kind="night")
 
     def finish_night(self) -> None:
         if self.phase != "night":
@@ -597,7 +625,7 @@ class Table:
                 target.revealed = set(range(len(target.tryals)))
                 kind, text = "eliminated", f"{target.name} was eliminated. Their remaining Tryals are revealed."
             self.outcome = {"kind": kind, "target": self.attack, "text": text}
-        self.event(self.outcome["text"])
+        self.event(self.outcome["text"], kind="dawn")
 
     def apply(self, seat_id: int, action, now_ms: int, night_ms: int, dawn_ms: int = 20000,
               match_slot_ms: int = 12000, conspiracy_ms: int = 24000) -> bool:
@@ -638,7 +666,8 @@ class Table:
             self.clear_red(target)
             target_id = self.trial_target
             self.trial_target, self.phase = None, "day"
-            self.event(f"{who.name} revealed {target.name}’s Tryal {slot + 1}: {face}. Accusations cleared.")
+            self.event(f"{who.name} revealed {target.name}’s Tryal {slot + 1}: {face}. Accusations cleared.",
+                       kind="reveal", actor=seat_id, target=target_id)
             if self.mode in ("opening", "match") and (face == "Witch" or len(target.revealed) == len(target.tryals)):
                 self.eliminate(target_id)
                 self.event(f"{target.name} is out. Their remaining Tryals are revealed.")
@@ -658,7 +687,7 @@ class Table:
                         who.hand += [self.deck.pop(), self.deck.pop()]
                     else:
                         who.hand += [("draw-1", "alibi"), ("draw-2", "accusation")]
-                    self.event(f"{who.name} drew two cards.")
+                    self.event(f"{who.name} drew two cards.", kind="draw", actor=seat_id)
                 if self.mode == "opening":
                     self.finish_day_turn()
                 else:

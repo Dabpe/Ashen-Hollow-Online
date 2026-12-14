@@ -70,6 +70,34 @@ class MatchTests(unittest.TestCase):
         self.assertFalse(self.command(self.guard,"night",target=self.target,now=800))
         self.assertEqual(original,self.table.snapshot(self.target))
 
+    def test_public_events_describe_only_confirmed_moves_and_dawn(self):
+        actor = self.target
+        other = (actor + 1) % 4
+        self.table.seats[actor].hand = [("private-example-uid", "evidence")]
+        self.command(actor, "play", target=other, card_id="private-example-uid")
+        entry = self.table.snapshot(other)["log"][-1]
+        self.assertEqual(entry, self.table.snapshot(actor)["log"][-1])
+        self.assertEqual(
+            {key: entry[key] for key in ("kind", "day", "actor", "target")},
+            {"kind": "card", "day": 1, "actor": actor, "target": other},
+        )
+        self.assertNotIn("private-example-uid", str(entry))
+        self.command(actor, "end")
+        self.table.deck = [NIGHT_CARD]
+        self.command(other, "draw")
+        observer_log = self.table.snapshot(actor)["log"]
+        self.assertIsNone(self.table.snapshot(actor)["outcome"])
+        self.handoff(actor, actor)
+        self.assertFalse(any(e["kind"] == "dawn" for e in self.table.snapshot(actor)["log"]))
+        self.assertEqual(observer_log, self.table.snapshot(actor)["log"][:-1])  # Public confession phase only.
+        self.table.resolve_match_night()
+        result = self.table.snapshot(actor)["log"][-1]
+        for seat in range(4):
+            self.assertEqual(result, self.table.snapshot(seat)["log"][-1])
+        self.assertEqual(set(result), {"id", "text", "kind", "day"})
+        self.assertEqual(result["kind"], "dawn")
+        self.assertIn("survived", result["text"])
+
     def test_non_guard_confession_saves_only_at_resolution(self):
         self.enter()
         self.handoff(self.target)

@@ -57,6 +57,9 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     for (const i of [2,3,0,1]) {
       const active=pages[i];
       await expect(active.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
+      const spectator = pages[(i+1)%4];
+      await expect(spectator.getByTestId("turn-owner")).toHaveText(`${names[i]} is taking the turn`);
+      await expect(spectator.getByTestId(`seat-${i}`).getByText("Active turn",{exact:true})).toBeVisible();
       await expect(active.getByRole("button",{name:"Draw 2 and end",exact:true})).toBeVisible();
       await expect(pages[(i+1)%4].getByRole("button",{name:"Draw 2 and end",exact:true})).toHaveCount(0);
       await active.getByRole("button",{name:"Draw 2 and end",exact:true}).click();

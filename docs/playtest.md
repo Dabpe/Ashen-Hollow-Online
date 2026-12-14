@@ -28,6 +28,7 @@ To host, open the site’s origin and enter the playtest key. Create a table and
 - **Devices:** One iPhone/Safari and one Android/Chrome if available, plus two desktop browsers. For the online pass put at least one phone on cellular. Compare the same room code on all four devices.
 - **Join:** Send the link, let everyone join without coaching, and note any trouble. Stop if a room can be opened without the playtest credential.
 - **Take turns:** Open **Your hand**, tap or click a card to read its effect, then use **Choose a target** and **Confirm play** for a move. On a keyboard, focus the card and use Enter or Space; Escape closes the detail. Try reading a card off-turn and closing it without changing the table. Observers can see only confirmed public actions.
+- **Read the table:** The top status and seat badge identify who is acting. Use **Action log → Targeted moves** to see only confirmed plays and Tryal reveals, with source and destination when relevant. While choosing a card or during secret Night choices, other players should see no new targeted move. At the bell, compare the **Dawn report** on both devices.
 - **Reconnect:** During a public move, refresh a phone or briefly turn its Wi-Fi off. Return on the same tab and confirm the same name, hand and role, plus the newest confirmed move. Don’t close the host process.
 - **Finish:** Reach either victory. Before adding more cards, collect the first confusing step, any missed public action, and any failure to resume a seat.
 
