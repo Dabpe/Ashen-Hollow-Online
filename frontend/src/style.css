@@ -109,3 +109,20 @@ button:disabled{cursor:default;opacity:.7}
 .curse-options button[aria-pressed="true"]{background:#ffdb93;color:#302334}
 .card-unavailable{font-weight:750!important}
 @media(max-width:760px){.seat button.target{min-height:39px}}
+
+/* Make the next action and latest public move easy to find on a phone. */
+.turn-guide{display:flex;align-items:center;justify-content:space-between;gap:.7rem;background:#34293a;border:1px solid #79617b;border-radius:13px;padding:.65rem .85rem;margin:0 0 12px}
+.turn-guide strong{color:#f9d891;font-size:.8rem}
+.turn-guide p{font-size:.8rem;margin-top:.2rem;line-height:1.35;overflow-wrap:anywhere}
+.turn-links{display:flex;flex-wrap:wrap;gap:.3rem .65rem}
+.turn-links a,.preview-link{color:#ffe1a5;text-underline-offset:3px;font-size:.78rem;padding:.3rem 0;white-space:nowrap}
+.invite-box{margin-top:.55rem;display:grid;gap:.4rem;max-width:42rem;text-align:left}
+.invite-box small,.connection-help p{font-size:.8rem}
+.invite-box input{width:100%;font-size:1rem;margin:0}
+.connection-help{padding:.7rem .85rem;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:.65rem}
+#public-table,#private-hand,#public-log{scroll-margin-top:8px}
+@media(max-width:760px){
+  .turn-guide{align-items:flex-start;flex-direction:column}
+  .turn-links a{display:grid;place-items:center;min-height:38px;padding:0 .5rem;border:1px solid #826a81;border-radius:.55rem}
+  .connection-help{flex-wrap:wrap}
+}

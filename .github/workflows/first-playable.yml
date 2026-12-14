@@ -30,3 +30,17 @@ jobs:
         working-directory: frontend
       - run: npm run test:e2e
         working-directory: frontend
+      - name: Build and check the private preview image
+        run: |
+          set -euo pipefail
+          docker build --tag ashen-playtest .
+          export ASHEN_PLAYTEST_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          docker run --detach --rm --name ashen-ci-preview \
+            -p 127.0.0.1:8099:8000 -e ASHEN_PLAYTEST_KEY \
+            -e ASHEN_PUBLIC_ORIGIN=https://playtest.example ashen-playtest
+          trap 'docker stop ashen-ci-preview >/dev/null' EXIT
+          curl --fail --retry 14 --retry-delay 1 --retry-connrefused http://127.0.0.1:8099/api/health
+          curl --fail http://127.0.0.1:8099/ | grep -q 'Ashen Hollow'
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+            -d '{"name":"Alder"}' http://127.0.0.1:8099/api/rooms)"
+          test "$code" = 401

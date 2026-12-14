@@ -5,6 +5,7 @@ import "./style.css";
 type Phase = "lobby" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
 type SeatKey = { code: string; token: string };
+type AccessStatus = {required: boolean; allowed: boolean; inviteBase: string | null};
 type Card = { id: string; kind: string; name: string; effect: number; detail: string; targets: number[] };
 type TableCard = {id: string; kind: string; name: string; color: "red" | "blue"; points?: number};
 type Player = { id: number; name: string; bot: boolean; alive: boolean; count: number; accusations: number; tryals: (string | null)[]; tableCards: TableCard[] };
@@ -27,6 +28,16 @@ type Snapshot = {
 type Action = { type: "start" | "dawn" | "play" | "reveal" | "conspiracy_reveal" | "conspiracy_take" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
   target?: number; source?: number; table_card_id?: string; card_id?: string; slot?: number; fill?: boolean; preset?: string; mode?: Mode };
 const storageKey = "ashen-first-playable-seat";
+const inviteStorageKey = "ashen-invite-key";
+function readSession(key: string) {
+  try { return sessionStorage.getItem(key); } catch { return null; }
+}
+function writeSession(key: string, value: string | null) {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch { /* The current tab can still play with its in-memory seat. */ }
+}
 const portraits = ["hedgehog", "hare", "fox", "owl"];
 function Art({id, className = ""}: {id: string; className?: string}) {
   return <svg className={className} viewBox="0 0 96 80" aria-hidden="true" focusable="false">
@@ -54,8 +65,10 @@ async function api<T>(path: string, body?: unknown, token?: string): Promise<T> 
 }
 function initialKey(): SeatKey | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
-    return typeof saved?.code === "string" && typeof saved?.token === "string" ? saved : null;
+    const saved = JSON.parse(readSession(storageKey) || "null");
+    const invitedRoom = new URLSearchParams(location.search).get("room")?.toUpperCase();
+    return typeof saved?.code === "string" && typeof saved?.token === "string"
+      && (!invitedRoom || invitedRoom === saved.code) ? saved : null;
   } catch { return null; }
 }
 function actionId() {
@@ -66,6 +79,14 @@ function friendlyError(e: unknown) { return e instanceof Error ? e.message : "So
 function App() {
   const [seat, setSeat] = useState<SeatKey | null>(initialKey);
   const [table, setTable] = useState<Snapshot | null>(null);
+  const [access, setAccess] = useState<AccessStatus | null>(null);
+  const [accessRetry, retryAccess] = useState(0);
+  const [gateError, setGateError] = useState("");
+  const [gateBusy, setGateBusy] = useState(false);
+  const [gateInput, setGateInput] = useState("");
+  const [inviteSecret, setInviteSecret] = useState(() => readSession(inviteStorageKey) || "");
+  const incomingInvite = useRef(new URLSearchParams(location.hash.slice(1)).get("invite"));
+  const [connectRetry, retryConnection] = useState(0);
   const [name, setName] = useState("");
   const [code, setCode] = useState((new URLSearchParams(location.search).get("room") || "").slice(0, 5).toUpperCase());
   const [error, setError] = useState("");
@@ -82,6 +103,7 @@ function App() {
   const [pickedSlot, setPickedSlot] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
+  const [shownInvite, setShownInvite] = useState<string | null>(null);
 
   function accept(next: Snapshot) {
     setTable(old => {
@@ -92,54 +114,151 @@ function App() {
     });
   }
   function saveSeat(key: SeatKey) {
-    sessionStorage.setItem(storageKey, JSON.stringify(key));
+    writeSession(storageKey, JSON.stringify(key));
+    const url = new URL(location.href);
+    url.searchParams.set("room", key.code);
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     setSeat(key);
   }
   function resetPreview() {
     setPickedCard(null); setPickedSeat(null); setPickedSource(null); setPickedTableCard(null); setPickedSlot(null);
   }
   function leave() {
-    sessionStorage.removeItem(storageKey);
+    writeSession(storageKey, null);
     setSeat(null); setTable(null); setOnline(false);
-    resetPreview(); setCopied(false);
+    resetPreview(); setCopied(false); setShownInvite(null);
   }
+  function rememberInvite(key: string) {
+    writeSession(inviteStorageKey, key);
+    setInviteSecret(key);
+  }
+
   useEffect(() => {
-    if (!seat) return;
+    function inviteChanged() {
+      const key = new URLSearchParams(location.hash.slice(1)).get("invite");
+      if (!key) return;
+      incomingInvite.current = key;
+      retryAccess(n=>n+1);
+    }
+    window.addEventListener("hashchange", inviteChanged);
+    return () => window.removeEventListener("hashchange", inviteChanged);
+  }, []);
+  useEffect(() => {
+    let stopped = false;
+    const key = incomingInvite.current;
+    if (key && new URLSearchParams(location.hash.slice(1)).has("invite"))
+      history.replaceState(history.state, "", location.pathname + location.search);
+    setGateError("");
+    void (async () => {
+      try {
+        const status = await api<AccessStatus>("/api/access");
+        if (stopped) return;
+        if (status.required && key) {
+          try {
+            const accepted = await api<AccessStatus>("/api/access", {key});
+            if (stopped) return;
+            rememberInvite(key);
+            incomingInvite.current = null;
+            setAccess(accepted);
+          } catch (e) {
+            if (!stopped) {
+              setAccess(status);
+              setGateError(friendlyError(e));
+            }
+          }
+        } else {
+          setAccess(status);
+        }
+      } catch (e) {
+        if (!stopped) setGateError(friendlyError(e));
+      }
+    })();
+    return () => { stopped = true; };
+  }, [accessRetry]);
+
+  async function unlock(event: FormEvent) {
+    event.preventDefault();
+    const key = gateInput.trim();
+    if (!key || gateBusy) return;
+    setGateBusy(true); setGateError("");
+    try {
+      const status = await api<AccessStatus>("/api/access", {key});
+      rememberInvite(key);
+      incomingInvite.current = null;
+      setGateInput(""); setAccess(status);
+    } catch (e) { setGateError(friendlyError(e)); }
+    finally { setGateBusy(false); }
+  }
+
+  useEffect(() => {
+    if (!seat || !access?.allowed) return;
     let stopped = false;
     let attempt = 0;
-    let retry: number | undefined;
+    let timer: number | undefined;
     let socket: WebSocket | undefined;
-    const address = "/api/rooms/" + seat.code;
-    function connect() {
-      if (stopped || !seat) return;
-      const endpoint = new URL("/ws/" + seat.code, location.href);
-      endpoint.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocket(endpoint);
-      socket.onopen = () => socket?.send(JSON.stringify({token: seat.token}));
-      socket.onmessage = e => {
-        if (stopped) return;
-        accept(JSON.parse(e.data) as Snapshot);
-        setOnline(true);
-        attempt = 0;
-      };
-      socket.onclose = () => {
-        if (stopped) return;
-        setOnline(false);
-        const wait = Math.min(1000 * 2 ** attempt, 5000);
-        attempt += 1;
-        retry = window.setTimeout(connect, wait);
-      };
-    }
-    api<Snapshot>(address, undefined, seat.token).then(next => {
-      if (!stopped) { accept(next); connect(); }
-    }).catch(e => {
+    const activeSeat = seat;
+    setOnline(false);
+    function schedule() {
       if (stopped) return;
-      if (e instanceof ApiError && [401, 404].includes(e.status)) leave();
-      else connect();
-      setError(friendlyError(e));
-    });
-    return () => { stopped = true; window.clearTimeout(retry); socket?.close(); };
-  }, [seat]);
+      setOnline(false);
+      window.clearTimeout(timer);
+      const wait = Math.min(1000 * 2 ** attempt, 5000);
+      attempt += 1;
+      timer = window.setTimeout(connect, wait);
+    }
+    async function connect() {
+      if (stopped) return;
+      try {
+        const next = await api<Snapshot>("/api/rooms/" + activeSeat.code, undefined, activeSeat.token);
+        if (stopped) return;
+        accept(next);
+        const endpoint = new URL("/ws/" + activeSeat.code, location.href);
+        endpoint.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+        const connection = new WebSocket(endpoint);
+        socket = connection;
+        socket.onopen = () => connection.send(JSON.stringify({token: activeSeat.token}));
+        socket.onmessage = e => {
+          if (stopped) return;
+          accept(JSON.parse(e.data) as Snapshot);
+          setOnline(true);
+          if (attempt > 0) setError("");
+          attempt = 0;
+        };
+        socket.onclose = schedule;
+      } catch (e) {
+        if (stopped) return;
+        if (e instanceof ApiError && [401, 404].includes(e.status)) {
+          try {
+            const status = await api<AccessStatus>("/api/access");
+            if (stopped) return;
+            if (!status.allowed) {
+              setGateInput(readSession(inviteStorageKey) || "");
+              setGateError("The invitation expired. Unlock again to return to your seat.");
+              setAccess(status);
+            } else {
+              leave();
+              setError(e.status === 404 ? "This room has ended. Ask the host for a new room code." : "This saved seat is no longer available.");
+            }
+            return;
+          } catch { /* If the server is unreachable, keep the local seat. */ }
+        }
+        schedule();
+      }
+    }
+    function disconnected() {
+      if (stopped) return;
+      setOnline(false);
+      if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
+    }
+    window.addEventListener("offline", disconnected);
+    void connect();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("offline", disconnected);
+      socket?.close();
+    };
+  }, [seat, access?.allowed, connectRetry]);
   useEffect(() => {
     if (!table?.deadlineMs) return;
     setNow(Date.now());
@@ -165,6 +284,7 @@ function App() {
   }
   async function run(action: Action) {
     if (!seat || !table || locked.current) return;
+    if (!online) { setError("Wait for your seat to reconnect, then try again."); return; }
     locked.current = true; setPending(true); setError("");
     try {
       const next = await api<Snapshot>("/api/rooms/" + seat.code + "/actions", {
@@ -176,23 +296,44 @@ function App() {
   }
   async function copyRoom() {
     if (!table) return;
-    const url = new URL(location.pathname, location.origin);
+    const url = new URL("/", access?.inviteBase || location.origin);
     url.searchParams.set("room", table.code);
-    try { await navigator.clipboard.writeText(url.toString()); setCopied(true); }
-    catch { setError("Couldn’t copy the link. Share the room code instead."); }
+    if (access?.required && inviteSecret) url.hash = new URLSearchParams({invite: inviteSecret}).toString();
+    const link = url.toString();
+    setShownInvite(link);
+    try { await navigator.clipboard.writeText(link); setCopied(true); }
+    catch { setCopied(false); }
   }
 
   const frame = (content: React.ReactNode, theme = "") => (
     <div className={`shell ${theme}`}>
-      <header className="brand"><span aria-hidden="true">✦</span><div>Ashen Hollow<small>SMALL-DECK MATCH · v0.5</small></div>
+      <header className="brand"><span aria-hidden="true">✦</span><div>Ashen Hollow<small>FRIENDS PLAYTEST · v0.6</small></div>
         {table && <span className="room-label">Room <b>{table.code}</b></span>}
       </header>
       <main>{content}</main>
       <footer>Friends-only prototype • {table?.mode === "scripted" ? "Scripted Day-to-Night round" : table?.mode === "opening" ? "Four-seat opening playtest" : "Four-seat small-deck match"}</footer>
     </div>
   );
+  if (!access) return frame(<section className="hero panel" aria-live="polite">
+    <h1>Finding the table…</h1>
+    {gateError && <><p role="alert">{gateError}</p><button onClick={() => retryAccess(n=>n+1)}>Try again</button></>}
+  </section>);
+  if (!access.allowed) return frame(<section className="hero panel">
+    <p className="overline">Ashen Hollow playtest</p>
+    <h1>Open your invitation</h1>
+    <p>Use the link your host shared, or enter the playtest key below.</p>
+    <form onSubmit={unlock}>
+      <label>Playtest key<input type="password" value={gateInput} onChange={e=>setGateInput(e.target.value)}
+        maxLength={128} autoComplete="off" spellCheck={false} required/></label>
+      <button type="submit" className="gold" disabled={gateBusy}>Unlock playtest</button>
+    </form>
+    {gateError && <p role="alert">{gateError}</p>}
+  </section>);
   if (seat && !table) return frame(<section className="hero panel" aria-live="polite"><h1>Finding your seat…</h1>
-    {error && <p role="alert">{error}</p>}<button onClick={leave}>Back to entrance</button></section>);
+    <p>Keep this tab open to return to the same seat.</p>
+    {error && <p role="alert">{error}</p>}
+    <button onClick={()=>retryConnection(n=>n+1)}>Try reconnecting</button>
+    <button onClick={leave}>Back to entrance</button></section>);
   if (!table) return frame(
     <section className="hero panel">
       <div className="moon" aria-hidden="true">✷</div>
@@ -270,9 +411,25 @@ function App() {
       {(isDawn || isNight || catReveal || cardPass || table.phase === "confession") && <span className="timer" aria-label={isDawn ? "Seconds until the Black Cat reveal" : isNight ? "Seconds until confession" : catReveal || cardPass ? "Seconds left to choose a Tryal" : "Seconds until the Night result"}>{seconds}s</span>}</div>
     </div>
     {error && <p className="alert" role="alert">{error}</p>}
+    {!online && <section className="connection-help panel" role="status">
+      <p>Reconnecting to your seat. Keep this tab open; the table may still be playing.</p>
+      <button onClick={()=>retryConnection(n=>n+1)}>Try reconnecting</button>
+    </section>}
+    {table.phase !== "lobby" && <nav className="turn-guide" aria-label="Quick actions">
+      <div>
+        <strong>{table.you.canPlay ? "Your move" : table.you.canReveal || table.you.conspiracy || table.you.night || table.you.dawn || table.you.confession
+          ? "Check your options" : "At the table"}</strong>
+        <p>{table.you.canPlay ? (table.you.canEnd ? "Play another card, or end your turn." : "Draw or pick a card to preview.")
+          : table.log.length ? `Latest public move: ${table.log[table.log.length-1].text}` : "Watch the shared table."}</p>
+      </div>
+      <div className="turn-links">
+        {table.you.canPlay && <a href="#private-hand">Your hand</a>}
+        <a href="#public-table">Table</a><a href="#public-log">Action log</a>
+      </div>
+    </nav>}
     <div className="game-grid">
       <div className="game-main">
-        <section className="table panel" aria-label="Public table">
+        <section className="table panel" id="public-table" aria-label="Public table">
           <div className="tabletitle"><h2>Public table</h2><span>{table.mode === "match" ? `${table.deckCount} in deck` : table.mode === "opening" && table.blackCat !== null ? `${table.turnsFinished.length} turns finished` : `${table.players.length}/4 seats`}</span></div>
           <div className="seats">
             {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`} className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""}`}>
@@ -285,12 +442,19 @@ function App() {
                 {p.tableCards.filter(c => c.kind !== "black_cat").map(c =>
                   <li key={c.id} className={`table-card ${c.color}`}>{c.name}{c.color === "red" && ` · ${c.points}`}</li>)}
               </ul>}
-              {canTarget(p) && <button className="target" aria-pressed={p.id === pickedSeat} onClick={() => chooseSeat(p.id)} disabled={pending}>{dawn ? "Place by" : n?.kind === "protect" ? "Protect" : scapegoat ? (source ? "Move to" : "Move from") : "Select"} {p.name}</button>}
+              {canTarget(p) && <button className="target" aria-pressed={p.id === pickedSeat} onClick={() => chooseSeat(p.id)} disabled={pending || !online}>{dawn ? "Place by" : n?.kind === "protect" ? "Protect" : scapegoat ? (source ? "Move to" : "Move from") : "Select"} {p.name}</button>}
             </div> : <div className="seat empty" key={i}>Empty seat</div>)}
           </div>
           {table.phase === "lobby" && <div className="moment">
             <p>Invite friends with <strong>{table.code}</strong>. The small-deck match and the opening playtest are for four human players.</p>
             <button onClick={() => void copyRoom()}>{copied ? "Invite copied" : "Copy invite link"}</button>
+            {shownInvite && <div className="invite-box">
+              <label>Shareable room link<input type="text" value={shownInvite} readOnly onFocus={e=>e.currentTarget.select()}/></label>
+              <small>{copied ? "Copied. Share it only with the people you want at the table." : "Select and copy this link, or share the room code."}</small>
+              {!access.required && !access.inviteBase && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+                && <small>This address only works on this computer. Use the Wi-Fi address printed by the host launcher for other devices.</small>}
+              {access.required && !inviteSecret && <small>This link has no playtest key. Use the original invitation, or share the key separately.</small>}
+            </div>}
             {table.you.host && <div className="setup">
               <label>Playtest mode<select value={mode} onChange={e => setMode(e.target.value as Mode)}>
                 <option value="match">Four-player small-deck match</option><option value="opening">Four-player opening</option><option value="scripted">Scripted training round</option>
@@ -299,7 +463,7 @@ function App() {
               {mode === "scripted" && fill && <label>Scripted Guard outcome<select value={preset} onChange={e => setPreset(e.target.value)}>
                 <option value="guard_save">Guard saves the target</option><option value="unprotected">Attack goes unprotected</option>
               </select></label>}
-              <button className="gold" disabled={pending || ((mode !== "scripted" || !fill) && table.players.length !== 4)}
+              <button className="gold" disabled={pending || !online || ((mode !== "scripted" || !fill) && table.players.length !== 4)}
                 onClick={() => void run({type:"start",mode,fill,preset})}>{mode !== "scripted" ? "Start first Dawn" : "Start prototype"}</button>
               {mode !== "scripted" && table.players.length < 4 && <p>Need four players? Switch to the training round to try it with demo seats.</p>}
             </div>}
@@ -310,7 +474,7 @@ function App() {
             {dawn ? <>
               <p><strong>Only you:</strong> {dawn.locked ? `Placement locked for ${table.players.find(p => p.id === dawn.selected)?.name || "your chosen seat"}. Wait for Dawn.` : "Choose a seat for the Black Cat. You may choose your own seat."}</p>
               {!dawn.locked && <><p>If you don’t choose, the table will pick a seat at random.</p>
-                <button className="gold" disabled={pending || !selected || seconds === 0}
+                <button className="gold" disabled={pending || !online || !selected || seconds === 0}
                   onClick={() => selected && void run({type:"dawn",target:selected.id})}>Lock Black Cat placement</button></>}
             </> : <p>Wait for Dawn. No choices are shown to the table yet.</p>}
           </div>}
@@ -321,7 +485,7 @@ function App() {
             <p>{tryal.name} reached the threshold. {table.you.canReveal ? "Choose a face-down Tryal." : "Wait for the active player to choose a Tryal."}</p>
             {table.you.canReveal && <div className="buttons">
               {tryal.tryals.map((face, i) => <button key={i} disabled={!!face || pending} aria-pressed={pickedSlot === i} onClick={() => setPickedSlot(i)}>{face || `Tryal ${i+1}`}</button>)}
-              <button className="gold" disabled={pending || pickedSlot === null} onClick={() => pickedSlot !== null && void run({type:"reveal",slot:pickedSlot})}>Reveal selected Tryal</button>
+              <button className="gold" disabled={pending || !online || pickedSlot === null} onClick={() => pickedSlot !== null && void run({type:"reveal",slot:pickedSlot})}>Reveal selected Tryal</button>
             </div>}
           </div>}
           {(catReveal || cardPass) && <section className="moment conspiracy-moment" aria-label="Conspiracy choice">
@@ -336,10 +500,10 @@ function App() {
                   ? "You drew Conspiracy. Choose which Tryal to reveal."
                   : <>Your left neighbor is <strong>{conspiracyTarget.name}</strong>. Choose one of their face-down Tryals.</>}</p>
                 <div className="buttons conspiracy-options" role="group" aria-label="Face-down Tryals">
-                  {conspiracy.slots.map(slot => <button key={slot} disabled={pending || seconds === 0}
+                  {conspiracy.slots.map(slot => <button key={slot} disabled={pending || !online || seconds === 0}
                     aria-pressed={chosenConspiracySlot === slot} onClick={() => setPickedSlot(slot)}>Tryal {slot + 1}</button>)}
                 </div>
-                <button className="gold" disabled={pending || seconds === 0 || chosenConspiracySlot === null}
+                <button className="gold" disabled={pending || !online || seconds === 0 || chosenConspiracySlot === null}
                   onClick={() => chosenConspiracySlot !== null && void run({
                     type: catReveal ? "conspiracy_reveal" : "conspiracy_take",
                     slot: chosenConspiracySlot, target: conspiracyTarget.id,
@@ -353,15 +517,15 @@ function App() {
             {!n && <p>{table.mode === "match" ? "Wait for the next phase. No targets or choices are shown." : "Waiting for morning. Keep watching the table."}</p>}
             {n && <><p><strong>Only you:</strong> {n.locked ? "Choice locked. Wait for morning." : n.kind === "protect" ? "Choose another living seat to protect." : table.mode === "match" ? "Lock one target for the Witch side." : "Choose a seat to target."}</p>
               {!n.locked && <><p>{table.mode === "match" ? `Your private window: ${privateSeconds}s` : null}</p>
-                <button className="gold" disabled={pending || !selected || privateSeconds === 0} onClick={() => selected && void run({type:"night",target:selected.id})}>Lock {n.kind === "protect" ? "protection" : "target"}</button></>}</>}
+                <button className="gold" disabled={pending || !online || !selected || privateSeconds === 0} onClick={() => selected && void run({type:"night",target:selected.id})}>Lock {n.kind === "protect" ? "protection" : "target"}</button></>}</>}
           </div>}
           {table.phase === "confession" && <div className="moment night-moment">
             <p>The attack target is hidden. Revealing one of your own Tryals protects you from the direct Night attack. The effects of a revealed Tryal still apply.</p>
             {confession ? (confession.locked ? <p><strong>Only you:</strong> {confession.slot === null ? "You chose to stay silent." : "Your reveal is locked."} Wait for the bell.</p> :
               <div className="buttons confession-actions">
-                {confession.slots.map(slot => <button key={slot} aria-pressed={pickedSlot === slot} disabled={pending || seconds === 0} onClick={()=>setPickedSlot(slot)}>Tryal {slot+1}: {table.you.tryals[slot]}</button>)}
-                <button className="gold" disabled={pending || seconds === 0 || pickedSlot === null} onClick={()=>pickedSlot !== null && void run({type:"confess",slot:pickedSlot})}>Confess with selected Tryal</button>
-                <button disabled={pending || seconds === 0} onClick={()=>void run({type:"confess"})}>Stay silent</button>
+                {confession.slots.map(slot => <button key={slot} aria-pressed={pickedSlot === slot} disabled={pending || !online || seconds === 0} onClick={()=>setPickedSlot(slot)}>Tryal {slot+1}: {table.you.tryals[slot]}</button>)}
+                <button className="gold" disabled={pending || !online || seconds === 0 || pickedSlot === null} onClick={()=>pickedSlot !== null && void run({type:"confess",slot:pickedSlot})}>Confess with selected Tryal</button>
+                <button disabled={pending || !online || seconds === 0} onClick={()=>void run({type:"confess"})}>Stay silent</button>
               </div>) : <p>Watch the public table. You have no confession action.</p>}
           </div>}
           {table.phase === "match_over" && table.winner && <div className="moment result" role="status">
@@ -376,42 +540,42 @@ function App() {
           {(table.phase === "morning" || (table.mode === "scripted" && table.phase === "complete")) && <div className="moment result" role="status">
             <span className="overline">{table.outcome?.kind === "saved" ? "Saved" : table.outcome?.kind === "eliminated" ? "Eliminated" : "Quiet night"}</span>
             <p>{table.outcome?.text}</p>
-            {table.phase === "morning" && (table.you.host ? <button className="gold" disabled={pending} onClick={() => void run({type:"continue"})}>Continue to Day {table.mode === "match" ? table.day+1 : 2}</button> : <p>Waiting for the host to continue.</p>)}
+            {table.phase === "morning" && (table.you.host ? <button className="gold" disabled={pending || !online} onClick={() => void run({type:"continue"})}>Continue to Day {table.mode === "match" ? table.day+1 : 2}</button> : <p>Waiting for the host to continue.</p>)}
             {table.phase === "complete" && <p>Back to daylight. This demo stops here, before a full match or final victory.</p>}
           </div>}
         </section>
-        {table.phase !== "lobby" && <section className="hand panel" aria-label="Your private cards">
+        {table.phase !== "lobby" && <section className="hand panel" id="private-hand" aria-label="Your private cards">
           <h2>Only you <span>{table.you.role || "Spectating"}</span></h2>
           {me?.alive ? <><p className="tryals-own">Your Tryals: {table.you.tryals.join(" · ")}</p>
             {table.you.conspiracyReceived && <p className="conspiracy-receipt"><strong>Last Conspiracy:</strong> You received {table.you.conspiracyReceived}.</p>}
             <div className="hand-cards">
               {table.you.hand.map(c => <button key={c.id} className="card" aria-pressed={pickedCard === c.id}
-                disabled={pending || !table.you.canPlay || !c.targets.length} onClick={() => {resetPreview(); setPickedCard(c.id);}}>
+                disabled={pending || !online || !table.you.canPlay || !c.targets.length} onClick={() => {resetPreview(); setPickedCard(c.id);}}>
                 <Art id={c.kind === "black_cat" ? "cat" : c.kind} className="card-art" /><strong>{c.name}</strong><small>{c.detail}</small>
                 {table.you.canPlay && !c.targets.length && <small className="card-unavailable">No legal target now</small>}
               </button>)}
             </div>
             {table.you.canPlay && <div className="hand-actions">
-              {card && <p>{preview()}</p>}
+              {card && <p>{preview()} {!selected && <a className="preview-link" href="#public-table">Go to the table</a>}</p>}
               {curse && selected && <div className="buttons curse-options" role="group" aria-label="Choose a Blue card to discard">
-                {blueChoices.map(c=><button key={c.id} disabled={pending} aria-pressed={c.id===bluePick?.id}
+                {blueChoices.map(c=><button key={c.id} disabled={pending || !online} aria-pressed={c.id===bluePick?.id}
                   onClick={()=>setPickedTableCard(c.id)}>Discard {c.name}</button>)}
               </div>}
               <div className="buttons">
-                {card && <button disabled={pending} onClick={resetPreview}>Cancel preview</button>}
-                {scapegoat && source && <button disabled={pending} onClick={()=>{setPickedSource(null);setPickedSeat(null);}}>Change source</button>}
-                {card && <button className="gold" disabled={pending || !canConfirm} onClick={() => selected && void run({
+                {card && <button disabled={pending || !online} onClick={resetPreview}>Cancel preview</button>}
+                {scapegoat && source && <button disabled={pending || !online} onClick={()=>{setPickedSource(null);setPickedSeat(null);}}>Change source</button>}
+                {card && <button className="gold" disabled={pending || !online || !canConfirm} onClick={() => selected && void run({
                   type:"play",card_id:card.id,target:selected.id,source:source?.id,table_card_id:bluePick?.id,
                 })}>Confirm play</button>}
-                {table.you.canDraw && <button disabled={pending} onClick={() => void run({type:"draw"})}>Draw 2 and end</button>}
-                {table.you.canPass && <button disabled={pending} onClick={() => void run({type:"pass"})}>Pass turn</button>}
-                {table.you.canEnd && <button disabled={pending} onClick={() => void run({type:"end"})}>End turn</button>}
+                {table.you.canDraw && <button disabled={pending || !online} onClick={() => void run({type:"draw"})}>Draw 2 and end</button>}
+                {table.you.canPass && <button disabled={pending || !online} onClick={() => void run({type:"pass"})}>Pass turn</button>}
+                {table.you.canEnd && <button disabled={pending || !online} onClick={() => void run({type:"end"})}>End turn</button>}
               </div>
             </div>}
           </> : <p>You can watch the public table. Your private hand and actions are closed.</p>}
         </section>}
       </div>
-      <aside className="panel log" aria-label="Public action log">
+      <aside className="panel log" id="public-log" aria-label="Public action log">
         <h2>Action log</h2>
         <ol aria-live="polite">{[...table.log].reverse().map(e => <li key={e.id}>{e.text}</li>)}</ol>
         <div className="seat-note"><small>Your seat: {me?.name}</small><button className="quiet" onClick={leave}>Forget this seat</button></div>

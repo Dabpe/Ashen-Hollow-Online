@@ -8,20 +8,24 @@ A browser-based multiplayer social deduction card game project focused on allowi
 - PostgreSQL later, for persistence
 
 ## Status
-**Small-Deck Match v0.5.** Four humans can play from First Dawn through table-card plays, Conspiracy, and repeated Day and Night cycles to an explicit winner. The shorter opening and scripted training modes are still available.
+**Friends Playtest v0.6.** Four humans can play from First Dawn through table-card plays, Conspiracy, and repeated Day and Night cycles to an explicit winner. The shorter opening and scripted training modes are still available.
 
-## Run the prototype
+## Run a Wi-Fi playtest (Windows, macOS or Linux)
+Only the host installs anything. You need Python 3.12 and Node.js 22 or newer on that computer. From the repository root:
 
-Prerequisites: Python 3.12 and Node.js 22 or newer (a supported Node release). From the repository root:
-
-```bash
+```text
 python -m pip install -r backend/requirements.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
-python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+python scripts/playtest.py
 ```
 
-Open **http://127.0.0.1:8000**. To play from a phone on the same network, open `http://<computer-LAN-IP>:8000` on the phone instead, and allow the local port through your firewall if prompted. This is a local preview; do not expose the development server directly to the Internet. A remote deployment should use HTTPS and WebSockets over TLS.
+Open the **This computer** address printed by the launcher and choose **Host a table**. On the other devices, open the **Other devices on your Wi-Fi** address and enter the room code, or use **Copy invite link** in the lobby. If the browser cannot copy from plain HTTP, select the displayed link or send the Wi-Fi address and code separately. Open each seat in its own tab or browser. Keep the host computer awake. Match mode needs four players, but a phone and a computer can test joining the same lobby first.
+
+If Windows asks, permit Python on your **private** network only. Avoid guest Wi-Fi that isolates devices. If the launcher picked a VPN address, find your Wi-Fi adapter’s IPv4 address with `ipconfig` and pass it as `python scripts/playtest.py --wifi-address <IPv4>`. Do not forward port 8000 or expose LAN mode directly online.
+
+## Run a private online playtest
+The Docker image serves the same client and the FastAPI/WebSocket server. It defaults to invite-required **friends mode**. See the [online hosting and test checklist](docs/playtest.md) for HTTPS, invite setup, and the first friends match. This repository does not automatically deploy or share an online room.
 
 ### Four-player small-deck match
 1. Host and fill all four seats, then choose **Four-player small-deck match** and **Start first Dawn**. The Witch places the Black Cat privately; the revealed holder starts.
@@ -58,9 +62,9 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser suite verifies a four-seat Dawn, a private Cat placement, clockwise turns, the private left-neighbor Conspiracy exchange, the Black Cat’s movement and removal, and the small-deck circuit through secret Night choices, confession, and Day 2 with both a save and an elimination. It also regression-tests the earlier training round. It uses independent desktop and Pixel-sized browser sessions and checks seat refresh and private views. One test-only starting deal drives a repeatable tactical-card scenario; the production entry point always shuffles. Deployment, physical phones, and multi-worker persistence are not part of this check.
+The browser suite verifies a four-seat Dawn, a private Cat placement, clockwise turns, the private left-neighbor Conspiracy exchange, the Black Cat’s movement and removal, and the small-deck circuit through secret Night choices, confession, and Day 2 with both a save and an elimination. It also regression-tests the earlier training round. It uses independent desktop and Pixel-sized browser sessions and checks seat refresh and private views. One test-only starting deal drives a repeatable tactical-card scenario; the production entry point always shuffles. The suite also verifies Wi-Fi invite fallback, a private HTTPS room, reconnect on a phone-sized browser, and a four-seat match ending. A physical-device or cross-network test is still a separate check.
 
-For development: run FastAPI on port 8000 and `npm --prefix frontend run dev` in another terminal. Expect unmerged changes on a review branch.
+For development: run `python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000` and `npm --prefix frontend run dev` in another terminal. Expect unmerged changes on a review branch.
 
 ## Start here
 - [Game Design Document](docs/game_design.md)
