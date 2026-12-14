@@ -1,0 +1,223 @@
+/* Sprint 11: one review slice. Surfaces and light change, never the game state. */
+.art-draft {
+  --world:#20151e;
+  --line:#70504b;
+  --cream:#fff3dc;
+  --muted:#ead8cf;
+  --gold:#ffd18a;
+  --metal:#b68a59;
+  --wood:#3c2624;
+  --plum:#302029;
+  --panel-ink:#261b25;
+  --stage-wash:linear-gradient(90deg,#1a121edb 0%,#2719248c 38%,#1a11242b 75%),
+    linear-gradient(0deg,#1c1324a6,transparent 63%);
+  --scene-filter:brightness(1.03) saturate(.96);
+  --rim:#77513c;
+  background:radial-gradient(ellipse at 50% 2%,#513138 0%,transparent 62%),var(--world);
+}
+.art-draft.at-night {
+  --world:#111523;
+  --line:#515678;
+  --gold:#e6d2fa;
+  --metal:#9c95bf;
+  --wood:#25283d;
+  --plum:#222637;
+  --panel-ink:#1b2132;
+  --rim:#5f5f82;
+  --stage-wash:linear-gradient(90deg,#11182aed 0%,#182643ae 39%,#253e704d 76%),
+    linear-gradient(0deg,#0f1a38bd,transparent 82%);
+  --scene-filter:brightness(.69) saturate(.57) hue-rotate(19deg);
+  background:radial-gradient(ellipse at 50% 0%,#283452 0%,transparent 62%),var(--world);
+}
+.art-draft.at-dawn {
+  --world:#221820;
+  --line:#805b62;
+  --gold:#ffda9a;
+  --metal:#d59a76;
+  --rim:#956559;
+  --stage-wash:linear-gradient(90deg,#291825ec 0%,#49293f88 43%,#ffb68b25 78%),
+    linear-gradient(0deg,#311b2ba6,transparent 68%);
+  --scene-filter:brightness(1.13) saturate(.83);
+  background:radial-gradient(ellipse at 50% 0%,#61404d 0%,transparent 65%),var(--world);
+}
+.art-draft .brand {
+  border-bottom-color:var(--rim);
+  min-height:69px;
+  background:linear-gradient(180deg,#31202b,#231923 93%);
+  box-shadow:0 2px 0 #110d14;
+  font-weight:700;
+}
+.art-draft .brand .brand-mark {
+  width:42px;height:42px;padding:6px 8px;flex:0 0 42px;
+  border:1px solid var(--metal);border-radius:11px;
+  background:linear-gradient(160deg,#50342e,#2d202a);
+  box-shadow:inset 0 0 0 2px #271e27;
+}
+.art-draft .brand-mark svg { width:100%;height:100%;display:block }
+.art-draft .brand small {font-size:.60rem;letter-spacing:.135em}
+.art-draft .room-label {background:#281c2a;border-color:var(--rim)}
+.art-draft main {padding-top:clamp(14px,2.4vw,25px)}
+.art-draft .hero {
+  background:linear-gradient(180deg,#352431b0,#2b1e2af0 47%),url('/art/lantern-village.webp') center top/cover no-repeat,#2b1e2a;
+  border-color:var(--metal);
+  box-shadow:inset 0 0 0 3px #291b28,0 14px 45px #0f080d6e;
+}
+.art-draft .art-stage {
+  position:relative;isolation:isolate;overflow:hidden;
+  min-height:clamp(136px,18vw,204px);
+  margin:0 0 12px;
+  padding:clamp(14px,3vw,29px);
+  border:1px solid var(--rim);border-radius:18px;
+  align-items:flex-end;
+  background:#3a2833;
+  box-shadow:0 6px 18px #120c146e;
+}
+.stage-landscape,.art-stage::after {position:absolute;inset:0;pointer-events:none}
+.stage-landscape {
+  z-index:-2;
+  background:url('/art/lantern-village.webp') 50% 47%/cover no-repeat;
+  filter:var(--scene-filter);
+}
+.art-stage::after {
+  content:"";z-index:-1;
+  background:var(--stage-wash);
+  box-shadow:inset 0 0 0 3px #e9b57e31,inset 0 -8px 30px #190e1a50;
+  border-radius:inherit;
+}
+.art-stage .overline {
+  font-size:.72rem;display:inline-block;color:var(--gold);
+  background:#211522d9;border:1px solid var(--rim);
+  border-radius:5px;padding:.3rem .5rem;
+  line-height:1.2;
+}
+.art-stage h1 {
+  color:#fff0d2; text-shadow:0 2px 0 #211722,0 4px 16px #191421;
+  text-wrap:balance;
+  line-height:1.08;
+}
+.stage-title{min-width:0;overflow-wrap:anywhere}
+.art-stage .connection,.art-stage .timer {background:#241a28e8;color:#fff2db;border-color:#a47968}
+.art-stage .connection.live {background:#172f2bef;border-color:#8eae91}
+.art-stage .timer {color:var(--gold);font-variant-numeric:tabular-nums}
+.art-draft .turn-guide {
+  background:linear-gradient(110deg,#4a2d37,var(--plum) 66%);
+  border-color:var(--rim);box-shadow:inset 0 1px #fee5bc18;
+}
+.art-draft.at-night .turn-guide {background:linear-gradient(110deg,#2c314f,var(--plum) 66%)}
+.art-draft .turn-readout strong,.art-draft .turn-caption {color:var(--gold)}
+.art-draft .turn-links a {color:#fff0d7}
+.art-draft .turn-links a:focus-visible,.art-draft .preview-link:focus-visible {
+  outline:2px solid #ffe3a3;outline-offset:3px;
+}
+.art-draft .table {
+  --grain:repeating-linear-gradient(6deg,transparent 0 17px,#e2a26e0b 18px 19px,transparent 20px 37px,#10091229 38px 43px,transparent 44px 63px);
+  background:var(--grain),radial-gradient(ellipse at 42% -20%,#b46d3c36,transparent 62%),
+    linear-gradient(160deg,var(--wood),var(--panel-ink));
+  border:1px solid var(--metal);
+  box-shadow:inset 0 0 0 3px var(--panel-ink),inset 0 0 0 4px #e6b58335,0 7px 12px #120d15a1;
+}
+.art-draft .tabletitle {padding:0 0 .5rem;margin:0 0 .65rem;border-bottom:1px solid var(--rim)}
+.art-draft .tabletitle h2,.art-draft .hand h2,.art-draft .log h2 {color:#ffe5b7}
+.art-draft .seat {
+  border-radius:11px;border-color:#bc8961;
+  background:linear-gradient(150deg,#fff0cc,#e4c399);
+  box-shadow:inset 0 0 0 2px #98603b29,0 3px 0 #20151b;
+  padding-block:8px 10px;
+}
+.art-draft .seat-portrait {
+  border-radius:46% 46% 14px 14px;
+  padding:2px;
+  background:radial-gradient(ellipse at 55% 50%,#7e4a662a,#84533a1f 67%,transparent 70%);
+}
+.art-draft .seat.active,.art-draft .seat.selected {
+  background:radial-gradient(ellipse at 50% 16%,#fff2c1,#f3cb7b 82%);
+  border-color:#ffe1a2;
+  box-shadow:inset 0 0 0 2px #87653f,0 0 0 2px #f7bd6488,0 3px 13px #b475375e;
+}
+.art-draft .turn-seat-tag {background:#604222;color:#fff2cf;border-radius:4px}
+.art-draft .seat.conspiracy-neighbor {outline:2px solid #ffe5a4;outline-offset:1px}
+.art-draft .seat.empty {background:#39303e;border-color:#9e8187;box-shadow:none}
+.art-draft .seat.out {background:#d7c4d4;border-color:#aa8ca7}
+.art-draft .seat.out .seat-portrait {filter:saturate(.37)}
+.art-draft .moment {background:var(--panel-ink);border-color:var(--rim)}
+.art-draft .hand,.art-draft .log {
+  background:linear-gradient(150deg,var(--plum),var(--panel-ink));
+  border-color:var(--rim);box-shadow:inset 0 0 0 2px #1e152379;
+}
+.art-draft .hand h2 {padding:0 0 .42rem;border-bottom:1px solid var(--rim)}
+.art-draft .hand-cards {
+  gap:9px;padding:6px 4px 8px;
+  scrollbar-color:#a47062 #30222f;
+}
+.art-draft .hand-cards .card {
+  flex:0 0 112px;min-width:0;min-height:110px;padding:5px 5px 7px;
+  background:linear-gradient(145deg,#fff1d2,#e4c293);
+  border:1px solid #bf8e5e;border-top:4px solid var(--card-ink);
+  border-radius:9px;box-shadow:inset 0 0 0 2px #a6734229,0 3px 0 #1f1420;
+  -webkit-tap-highlight-color:transparent;
+}
+.art-draft .hand-cards .card:active {filter:brightness(.93)}
+.art-draft .hand-cards .card.is-playable {box-shadow:inset 0 0 0 2px #a6734229,0 0 0 2px #b6c49b,0 3px 0 #1f1420}
+.art-draft .hand-cards .card[data-chosen="true"] {box-shadow:0 0 0 2px #f9d991}
+.art-draft .hand-cards .card strong {overflow-wrap:anywhere}
+.art-draft .hand-cards .card small {margin-top:3px}
+.relic-illustration {
+  display:block;
+  width:100%;aspect-ratio:2;
+  background-color:#32252b;
+  background-image:url('/art/woodland-relics.webp');
+  background-repeat:no-repeat;
+  background-size:100% auto;
+  box-shadow:inset 0 0 0 1px #23172461;
+  border-radius:7px;
+}
+.relic-illustration[data-art="evidence"] {background-position:center top}
+.relic-illustration[data-art="accusation"] {background-position:center center}
+.relic-illustration[data-art="alibi"] {background-position:center bottom}
+.art-draft .hand-cards .card-art.relic-illustration {width:100%;height:auto;margin:0 0 .32rem}
+.art-draft .inspect-art.relic-illustration {width:100%;height:auto;max-height:none}
+.art-draft .card-inspector {
+  background:linear-gradient(145deg,#513341,#302331 78%);
+  border:1px solid #cfad78;
+  box-shadow:inset 0 0 0 3px #241b27,0 15px 70px #0c0910d9;
+}
+.art-draft .inspect-face {
+  box-shadow:inset 0 0 0 2px #f9efd69e,0 4px 0 #241715ae;
+  background:radial-gradient(ellipse at top,#fff3d5,#e8c49b);
+}
+.art-draft .inspect-art-field {margin:.5rem auto .56rem}
+.art-draft .inspect-kind {color:#573c37}
+.art-draft .inspect-top button {border-color:#a78d98}
+.art-draft .dawn-report {
+  background:radial-gradient(ellipse at 8% -28%,#f8b98338,transparent 67%),#382735;
+  border-color:#d1a17d;box-shadow:inset 0 0 0 2px #ceb39422;
+}
+.art-draft .dawn-saved{background:radial-gradient(ellipse at 8% -25%,#e8ba7340,transparent 69%),#253932;border-color:#a7c7a4}
+.art-draft .dawn-eliminated{background:radial-gradient(ellipse at 8% -25%,#b86f8052,transparent 64%),#3a2637;border-color:#d4a1ad}
+.art-draft button.gold {
+  background:linear-gradient(180deg,#ffe7a8,#edb869);
+  border-color:#f7d192;color:#352021;
+  box-shadow:inset 0 1px #fff1c6;
+}
+.art-draft .log li {background:#3c2c39}
+.art-draft .log li:first-child {background:#47323f}
+@media(max-width:760px) {
+  .art-draft .art-stage {align-items:flex-end}
+  .stage-landscape{background-position:52% 54%}
+  .art-stage h1{font-size:clamp(1.95rem,8.1vw,2.6rem)}
+}
+@media(max-width:400px) {
+  .art-draft .brand .brand-mark {width:33px;height:33px;flex-basis:33px;padding:4px 5px}
+  .art-draft .brand small {font-size:.54rem;letter-spacing:.09em}
+  .art-draft .hand-cards .card{flex-basis:96px;min-height:99px}
+  .art-stage .connection,.art-stage .timer{padding:5px 6px}
+  .art-stage .status-right{gap:4px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .stage-landscape {transition:filter .36s ease}
+  .art-draft .hand-cards .card{transition:transform .16s ease,filter .16s ease}
+  .art-draft .card-inspector[open] .inspect-face{animation-duration:.22s}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) {
+  .art-draft .hand-cards .card:hover {transform:translateY(-2px)}
+}
