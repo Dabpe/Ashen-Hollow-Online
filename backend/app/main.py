@@ -11,10 +11,11 @@ from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconne
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from .game import Preset, RuleError, Table
+from .game import Mode, Preset, RuleError, Table
 
 app = FastAPI(title="Ashen Hollow · First Playable")
 NIGHT_MS = max(400, int(os.environ.get("ASHEN_NIGHT_MS", "24000")))
+DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "20000")))
 ROOM_AGE = 2 * 60 * 60
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_PATTERN = set(ALPHABET)
@@ -31,7 +32,7 @@ class Identity(StrictBody):
 
 
 class Action(StrictBody):
-    type: Literal["start", "play", "reveal", "draw", "end", "night", "continue"]
+    type: Literal["start", "dawn", "play", "reveal", "draw", "end", "night", "continue"]
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
     target: Annotated[int, Field(ge=0, le=3)] | None = None
@@ -39,6 +40,7 @@ class Action(StrictBody):
     card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
     fill: bool = False
     preset: Preset = "guard_save"
+    mode: Mode = "scripted"
 
 
 @dataclass
@@ -47,7 +49,7 @@ class Room:
     table: Table = field(default_factory=Table)
     sinks: dict[asyncio.Queue, int] = field(default_factory=dict)
     touched: float = field(default_factory=time.monotonic)
-    night_task: asyncio.Task | None = None
+    phase_task: asyncio.Task | None = None
 
     def packet(self, seat: int) -> dict:
         return {"code": self.code, **self.table.snapshot(seat)}
@@ -104,12 +106,16 @@ def claim(room: Room, name: str) -> dict:
     return {"code": room.code, "token": token, "state": room.packet(seat)}
 
 
-async def night_clock(room: Room, deadline: int) -> None:
+async def phase_clock(room: Room, phase: str, deadline: int) -> None:
     # A fixed window avoids signalling when any secret seat locked a choice.
     await asyncio.sleep(max(0, deadline - now_ms()) / 1000)
-    if room.table.phase == "night":
+    if room.table.phase != phase:
+        return
+    if phase == "dawn":
+        room.table.finish_dawn()
+    else:
         room.table.finish_night()
-        room.publish()
+    room.publish()
 
 
 @app.get("/api/health")
@@ -150,12 +156,13 @@ async def act(code: str, action: Action, authorization: TokenHeader = None):
     seat = auth(room, authorization)
     before = room.table.phase
     try:
-        public = room.table.apply(seat, action, now_ms(), NIGHT_MS)
+        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS)
     except RuleError as exc:
         raise HTTPException(409, str(exc)) from exc
-    if before != "night" and room.table.phase == "night":
+    after = room.table.phase
+    if before != after and after in ("dawn", "night"):
         assert room.table.deadline_ms is not None
-        room.night_task = asyncio.create_task(night_clock(room, room.table.deadline_ms))
+        room.phase_task = asyncio.create_task(phase_clock(room, after, room.table.deadline_ms))
     room.publish(None if public else seat)
     return room.packet(seat)
 

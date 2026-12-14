@@ -72,3 +72,14 @@ button:disabled{cursor:default;opacity:.7}
 @media(max-width:760px){.game-grid{grid-template-columns:minmax(0,1fr)}.seats{grid-template-columns:repeat(2,minmax(0,1fr))}.log ol{max-height:220px}.log{order:2}}
 @media(max-width:380px){.brand{padding-inline:12px;gap:6px}.room-label{padding-inline:7px}.status{align-items:start}.status-right{margin-top:10px}.hand-cards .card{flex:1 1 90px}}
 @media(prefers-reduced-motion:no-preference){button{transition:background-color .12s}button:not(:disabled):hover{filter:brightness(1.12)}}
+
+/* Sprint 2: original vector artwork, kept static for phone performance. */
+.table{background:linear-gradient(180deg,#262232e8 0%,#29263074 32%,#241f2bd6 100%),url('/village.svg') center 56%/cover no-repeat,#34283a}
+.seat-portrait{display:block;width:clamp(46px,9vw,74px);height:auto;margin:0 auto 3px}
+.seat{padding:8px 5px 10px}
+.black-cat{align-self:center;justify-self:center;display:flex;gap:.15rem;align-items:center;border-radius:999px;padding:1px 6px 1px 2px;background:#483747;color:#fff0cc;font-size:.66rem;font-weight:800}
+.black-cat svg{width:20px;height:16px}
+.card-art{display:block;width:36px;height:30px;margin:0 0 2px}
+.card{min-height:84px}
+.seat.empty{min-height:126px}
+@media(max-width:455px){.seat{min-height:100px}.seat-portrait{width:49px}.seat .tryal-backs{gap:2px}}

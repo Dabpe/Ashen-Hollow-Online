@@ -15,6 +15,7 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       phone.on("websocket", ws => ws.on("framereceived", f => frames.push(String(f.payload))));
       await phone.getByRole("button", {name:"Join table"}).click();
       await expect(phone.getByText("Connected", {exact:true})).toBeVisible();
+      await page.getByLabel("Playtest mode").selectOption("scripted");
       await page.getByLabel("Scripted Guard outcome").selectOption(outcome);
       await page.getByRole("button", {name:"Start prototype"}).click();
       await expect(page.getByRole("heading", {name:"Your turn"})).toBeVisible();
