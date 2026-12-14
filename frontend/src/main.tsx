@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-type Phase = "lobby" | "dawn" | "day" | "tryal" | "night" | "confession" | "morning" | "complete" | "match_over";
+type Phase = "lobby" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
 type SeatKey = { code: string; token: string };
 type Card = { id: string; name: string; effect: number; detail: string };
@@ -19,9 +19,11 @@ type Snapshot = {
     canDraw: boolean; canEnd: boolean; canPlay: boolean; canReveal: boolean; canPass: boolean;
     night: {kind: "choose" | "protect"; selected: number | null; locked: boolean; targets: number[]; privateDeadlineMs?: number} | null;
     dawn: {selected: number | null; locked: boolean} | null;
-    confession: {locked: boolean; slot: number | null; slots: number[]} | null; viewRevision: number};
+    confession: {locked: boolean; slot: number | null; slots: number[]} | null;
+    conspiracy: {target: number; slots: number[]; selected: number | null} | null;
+    conspiracyReceived: string | null; viewRevision: number};
 };
-type Action = { type: "start" | "dawn" | "play" | "reveal" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
+type Action = { type: "start" | "dawn" | "play" | "reveal" | "conspiracy_reveal" | "conspiracy_take" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
   target?: number; card_id?: string; slot?: number; fill?: boolean; preset?: string; mode?: Mode };
 const storageKey = "ashen-first-playable-seat";
 const portraits = ["hedgehog", "hare", "fox", "owl"];
@@ -30,7 +32,7 @@ function Art({id, className = ""}: {id: string; className?: string}) {
     <use href={`/woodland.svg#${id}`} />
   </svg>;
 }
-const friendlyPhase: Record<Phase, string> = {lobby: "The lobby", dawn: "First Dawn", day: "Day 1", tryal: "Tryal", night: "Night", confession: "Before the bell", morning: "Morning", complete: "Playtest complete", match_over: "Match over"};
+const friendlyPhase: Record<Phase, string> = {lobby: "The lobby", dawn: "First Dawn", day: "Day 1", tryal: "Tryal", conspiracy_reveal: "Conspiracy · 1 of 2", conspiracy_pass: "Conspiracy · Tryal exchange", night: "Night", confession: "Before the bell", morning: "Morning", complete: "Playtest complete", match_over: "Match over"};
 
 class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -176,7 +178,7 @@ function App() {
 
   const frame = (content: React.ReactNode, theme = "") => (
     <div className={`shell ${theme}`}>
-      <header className="brand"><span aria-hidden="true">✦</span><div>Ashen Hollow<small>SMALL-DECK MATCH · v0.3</small></div>
+      <header className="brand"><span aria-hidden="true">✦</span><div>Ashen Hollow<small>SMALL-DECK MATCH · v0.4</small></div>
         {table && <span className="room-label">Room <b>{table.code}</b></span>}
       </header>
       <main>{content}</main>
@@ -208,6 +210,11 @@ function App() {
   const n = table.you.night;
   const dawn = table.you.dawn;
   const confession = table.you.confession;
+  const conspiracy = table.you.conspiracy;
+  const catReveal = table.phase === "conspiracy_reveal";
+  const cardPass = table.phase === "conspiracy_pass";
+  const conspiracyTarget = table.players.find(p => p.id === (catReveal ? table.blackCat : conspiracy?.target));
+  const chosenConspiracySlot = pickedSlot !== null && conspiracy?.slots.includes(pickedSlot) ? pickedSlot : null;
   const isDawn = table.phase === "dawn";
   const isNight = table.phase === "night";
   const seconds = Math.max(0, Math.ceil(((table.deadlineMs || now) - now) / 1000));
@@ -217,6 +224,8 @@ function App() {
     (!!n && !n.locked && n.targets.includes(p.id)) || (!!dawn && !dawn.locked));
   const heading = table.phase === "lobby" ? "Gather your friends" :
     isDawn ? "The lanterns are low" :
+    catReveal ? "The Black Cat calls for a Tryal" :
+    cardPass ? "Take a Tryal from your left" :
     isNight ? "The village sleeps" :
     table.phase === "confession" ? "Confess or stay silent?" :
     table.phase === "match_over" ? (table.winner?.title || "Match over") :
@@ -227,7 +236,7 @@ function App() {
   return frame(<>
     <div className="status"><div><div className="overline">{table.phase === "day" ? `Day ${table.day}` : table.mode === "scripted" && table.phase === "complete" ? "Day 2" : friendlyPhase[table.phase]}</div><h1>{heading}</h1></div>
       <div className="status-right"><span className={online ? "connection live" : "connection"}>{online ? "Connected" : "Reconnecting…"}</span>
-      {(isDawn || isNight || table.phase === "confession") && <span className="timer" aria-label={isDawn ? "Seconds until the Black Cat reveal" : isNight ? "Seconds until confession" : "Seconds until the Night result"}>{seconds}s</span>}</div>
+      {(isDawn || isNight || catReveal || cardPass || table.phase === "confession") && <span className="timer" aria-label={isDawn ? "Seconds until the Black Cat reveal" : isNight ? "Seconds until confession" : catReveal || cardPass ? "Seconds left to choose a Tryal" : "Seconds until the Night result"}>{seconds}s</span>}</div>
     </div>
     {error && <p className="alert" role="alert">{error}</p>}
     <div className="game-grid">
@@ -235,8 +244,9 @@ function App() {
         <section className="table panel" aria-label="Public table">
           <div className="tabletitle"><h2>Public table</h2><span>{table.mode === "match" ? `${table.deckCount} in deck` : table.mode === "opening" && table.blackCat !== null ? `${table.turnsFinished.length} turns finished` : `${table.players.length}/4 seats`}</span></div>
           <div className="seats">
-            {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`} className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat ? "selected" : ""}`}>
+            {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`} className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""}`}>
               <Art id={portraits[i]} className="seat-portrait" /><strong>{p.name}{i === table.you.seat ? " (you)" : ""}</strong>
+              {cardPass && conspiracyTarget?.id === p.id && <span className="left-neighbor">Your left neighbor</span>}
               {table.blackCat === p.id && <span className="black-cat"><Art id="cat" /> Black Cat</span>}
               <small>{!p.alive ? "Eliminated" : p.bot ? "Demo seat" : table.active === i ? "Taking a turn" : table.turnsFinished.includes(i) ? "Turn finished" : "Seated"}</small>
               {table.phase !== "lobby" && <><small>{p.count} cards · {p.accusations} accusations</small><div className="tryal-backs">{p.tryals.map((face,j) => <span key={j} title={face || "Face-down Tryal"}>{face || "▧"}</span>)}</div></>}
@@ -279,10 +289,34 @@ function App() {
               <button className="gold" disabled={pending || pickedSlot === null} onClick={() => pickedSlot !== null && void run({type:"reveal",slot:pickedSlot})}>Reveal selected Tryal</button>
             </div>}
           </div>}
+          {(catReveal || cardPass) && <section className="moment conspiracy-moment" aria-label="Conspiracy choice">
+            <p className="overline">{catReveal ? "Public reveal" : "Private exchange"}</p>
+            <p>{catReveal
+              ? <>The Black Cat sits with <strong>{conspiracyTarget?.name}</strong>. One of their Tryals will be revealed to the table.</>
+              : <>Everyone who is still in the game takes one face-down Tryal from the next living seat to their left.</>}</p>
+            {conspiracy && conspiracyTarget ? conspiracy.selected !== null
+              ? <p role="status"><strong>Only you:</strong> Tryal {conspiracy.selected + 1} is locked. The card faces stay hidden until the exchange.</p>
+              : <>
+                <p>{catReveal
+                  ? "You drew Conspiracy. Choose which Tryal to reveal."
+                  : <>Your left neighbor is <strong>{conspiracyTarget.name}</strong>. Choose one of their face-down Tryals.</>}</p>
+                <div className="buttons conspiracy-options" role="group" aria-label="Face-down Tryals">
+                  {conspiracy.slots.map(slot => <button key={slot} disabled={pending || seconds === 0}
+                    aria-pressed={chosenConspiracySlot === slot} onClick={() => setPickedSlot(slot)}>Tryal {slot + 1}</button>)}
+                </div>
+                <button className="gold" disabled={pending || seconds === 0 || chosenConspiracySlot === null}
+                  onClick={() => chosenConspiracySlot !== null && void run({
+                    type: catReveal ? "conspiracy_reveal" : "conspiracy_take",
+                    slot: chosenConspiracySlot, target: conspiracyTarget.id,
+                  })}>{catReveal ? "Reveal to the table" : "Lock my Tryal pick"}</button>
+                <p className="window-note">If time runs out, the table picks a face-down card at random.{cardPass && " All exchanges happen at the bell."}</p>
+              </>
+              : <p>{catReveal ? "Waiting for the player who drew Conspiracy." : "You can watch. Eliminated players do not exchange Tryals."}</p>}
+          </section>}
           {isNight && <div className="moment night-moment"><span aria-hidden="true">☾</span>
             <p>Secret choices stay private until the bell.</p>
             {!n && <p>{table.mode === "match" ? "Wait for the next phase. No targets or choices are shown." : "Waiting for morning. Keep watching the table."}</p>}
-            {n && <><p><strong>Only you:</strong> {n.locked ? "Choice locked. Wait for morning." : n.kind === "protect" ? "Choose another living seat to protect." : "Choose a seat to target."}</p>
+            {n && <><p><strong>Only you:</strong> {n.locked ? "Choice locked. Wait for morning." : n.kind === "protect" ? "Choose another living seat to protect." : table.mode === "match" ? "Lock one target for the Witch side." : "Choose a seat to target."}</p>
               {!n.locked && <><p>{table.mode === "match" ? `Your private window: ${privateSeconds}s` : null}</p>
                 <button className="gold" disabled={pending || !selected || privateSeconds === 0} onClick={() => selected && void run({type:"night",target:selected.id})}>Lock {n.kind === "protect" ? "protection" : "target"}</button></>}</>}
           </div>}
@@ -314,6 +348,7 @@ function App() {
         {table.phase !== "lobby" && <section className="hand panel" aria-label="Your private cards">
           <h2>Only you <span>{table.you.role || "Spectating"}</span></h2>
           {me?.alive ? <><p className="tryals-own">Your Tryals: {table.you.tryals.join(" · ")}</p>
+            {table.you.conspiracyReceived && <p className="conspiracy-receipt"><strong>Last Conspiracy:</strong> You received {table.you.conspiracyReceived}.</p>}
             <div className="hand-cards">
               {table.you.hand.map(c => <button key={c.id} className="card" aria-pressed={pickedCard === c.id}
                 disabled={pending || !table.you.canPlay} onClick={() => {setPickedCard(c.id); setPickedSeat(null);}}>
