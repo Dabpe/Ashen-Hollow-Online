@@ -16,6 +16,8 @@ from .game import Mode, Preset, RuleError, Table
 app = FastAPI(title="Ashen Hollow · First Playable")
 NIGHT_MS = max(400, int(os.environ.get("ASHEN_NIGHT_MS", "24000")))
 DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "20000")))
+MATCH_SLOT_MS = max(400, int(os.environ.get("ASHEN_MATCH_SLOT_MS", "12000")))
+CONFESSION_MS = max(400, int(os.environ.get("ASHEN_CONFESSION_MS", "18000")))
 ROOM_AGE = 2 * 60 * 60
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_PATTERN = set(ALPHABET)
@@ -32,7 +34,7 @@ class Identity(StrictBody):
 
 
 class Action(StrictBody):
-    type: Literal["start", "dawn", "play", "reveal", "draw", "end", "night", "continue"]
+    type: Literal["start", "dawn", "play", "reveal", "draw", "end", "pass", "night", "confess", "continue"]
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
     target: Annotated[int, Field(ge=0, le=3)] | None = None
@@ -106,16 +108,29 @@ def claim(room: Room, name: str) -> dict:
     return {"code": room.code, "token": token, "state": room.packet(seat)}
 
 
-async def phase_clock(room: Room, phase: str, deadline: int) -> None:
-    # A fixed window avoids signalling when any secret seat locked a choice.
-    await asyncio.sleep(max(0, deadline - now_ms()) / 1000)
-    if room.table.phase != phase:
-        return
-    if phase == "dawn":
-        room.table.finish_dawn()
-    else:
-        room.table.finish_night()
-    room.publish()
+async def phase_clock(room: Room) -> None:
+    """Drive public deadlines without publishing hidden role handoffs."""
+    while (due := room.table.deadline()) is not None:
+        await asyncio.sleep(max(0, due - now_ms()) / 1000)
+        table = room.table
+        if table.deadline() != due or now_ms() < due:
+            continue
+        if table.phase == "dawn":
+            table.finish_dawn()
+            room.publish()
+        elif table.phase == "night" and table.mode == "match":
+            recipients = table.tick_match_secret(CONFESSION_MS)
+            if recipients is None:
+                room.publish()
+            else:
+                for seat in recipients:
+                    room.publish(seat)
+        elif table.phase == "night":
+            table.finish_night()
+            room.publish()
+        elif table.phase == "confession":
+            table.resolve_match_night()
+            room.publish()
 
 
 @app.get("/api/health")
@@ -156,13 +171,12 @@ async def act(code: str, action: Action, authorization: TokenHeader = None):
     seat = auth(room, authorization)
     before = room.table.phase
     try:
-        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS)
+        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS, MATCH_SLOT_MS)
     except RuleError as exc:
         raise HTTPException(409, str(exc)) from exc
     after = room.table.phase
-    if before != after and after in ("dawn", "night"):
-        assert room.table.deadline_ms is not None
-        room.phase_task = asyncio.create_task(phase_clock(room, after, room.table.deadline_ms))
+    if before != after and room.table.deadline() is not None and (room.phase_task is None or room.phase_task.done()):
+        room.phase_task = asyncio.create_task(phase_clock(room))
     room.publish(None if public else seat)
     return room.packet(seat)
 

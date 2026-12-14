@@ -8,7 +8,7 @@ A browser-based multiplayer social deduction card game project focused on allowi
 - PostgreSQL later, for persistence
 
 ## Status
-**Opening Playtest v0.2.** Four humans can play First Dawn through one clockwise Day. The earlier scripted Day-to-Night training round is still available.
+**Small-Deck Match v0.3.** Four humans can play from First Dawn through repeated Day and Night cycles to an explicit winner. The shorter opening and scripted training modes are still available.
 
 ## Run the prototype
 
@@ -22,6 +22,15 @@ python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
 
 Open **http://127.0.0.1:8000**. To play from a phone on the same network, open `http://<computer-LAN-IP>:8000` on the phone instead, and allow the local port through your firewall if prompted. This is a local preview; do not expose the development server directly to the Internet. A remote deployment should use HTTPS and WebSockets over TLS.
+
+### Four-player small-deck match
+1. Host and fill all four seats, then choose **Four-player small-deck match** and **Start first Dawn**. The Witch places the Black Cat privately; the revealed holder starts.
+2. On your turn, draw twice or play at least one card. The small deck contains Accusation, Evidence, Witness, Alibi, and Night. The Night card sits at the bottom, counts as a draw, and interrupts the current turn.
+3. In separate timed windows, the Witch chooses a target and the current Guard may protect another living player. Other seats see only the shared Night countdown. All living seats then get a private **Confess or stay silent** choice before the public result.
+4. After the result, the host chooses **Continue**. The server finishes any remaining ordinary draw for the interrupted player if they survived and cards are available, then proceeds to the next living seat clockwise. If no ordinary card is available, that remaining draw is skipped. The table remains in the same room.
+5. The Town wins when the last Witch Tryal is revealed. The Witches win when only Witch-aligned players remain. Review the public reason and final allegiances without revealing unplayed hands.
+
+This is a limited ruleset. It has one Witch and one Guard, no Conspiracy, no Asylum or broader character abilities, no full printed deck, and no same-room rematch. Alibi removes oldest accusation points first in this playtest. The server has no persistent rooms or automatic daytime timeout. An absent secret actor simply makes no choice; a browser refresh in the same tab can reclaim its existing seat while the server is running.
 
 ### Four-player opening
 1. Host a table. Fill the other three seats from separate tabs, browsers, or devices. Each tab has its own seat.
@@ -47,7 +56,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser suite verifies a four-seat Dawn, a private Cat placement, clockwise turns, and the separate training round with both Night outcomes. It uses independent desktop and Pixel-sized browser sessions and checks seat refresh and private views. Deployment, physical phones, and multi-worker persistence are not part of this check.
+The browser suite verifies a four-seat Dawn, a private Cat placement, clockwise turns, and the small-deck circuit through secret Night choices, confession, and Day 2 with both a save and an elimination. It also regression-tests the earlier training round. It uses independent desktop and Pixel-sized browser sessions and checks seat refresh and private views. Deployment, physical phones, and multi-worker persistence are not part of this check.
 
 For development: run FastAPI on port 8000 and `npm --prefix frontend run dev` in another terminal. Expect unmerged changes on a review branch.
 
