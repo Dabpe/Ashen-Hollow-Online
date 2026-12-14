@@ -28,6 +28,16 @@ def start_with_browser_fixture(self, deadline_ms, mode="opening"):
         self.seats[2].tryals[0] = "Constable"
         self.deck = [NIGHT_CARD] + [(f"stocks-draw-{i}", "alibi") for i in range(15)]
         return
+    if mode == "match" and tuple(seat.name for seat in self.seats) == ("Reed", "Fern", "Moss", "Hazel"):
+        for i, seat in enumerate(self.seats):
+            seat.tryals = ["Not a Witch"] * 5
+            seat.witch_aligned = i == 3
+            kinds = ("evidence", "evidence", "accusation") if i == 0 else ("alibi", "evidence", "accusation")
+            seat.hand = [(f"discard-test-{i}-{j}", kind) for j, kind in enumerate(kinds)]
+        self.seats[3].tryals[0] = "Witch"
+        self.seats[2].tryals[0] = "Constable"
+        self.deck = [NIGHT_CARD] + [(f"discard-draw-{i}", "alibi") for i in range(10)]
+        return
     if mode != "match" or tuple(seat.name for seat in self.seats) != TABLE_CARD_NAMES:
         return
     for i, (seat, kinds) in enumerate(zip(self.seats, (

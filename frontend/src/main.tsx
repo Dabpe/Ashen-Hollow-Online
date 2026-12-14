@@ -11,6 +11,7 @@ type Mode = "match" | "opening" | "scripted";
 type SeatKey = { code: string; token: string };
 type AccessStatus = {required: boolean; allowed: boolean; inviteBase: string | null};
 type Card = { id: string; kind: string; name: string; effect: number; detail: string; targets: number[] };
+type DiscardPile = {total: number; cards: {kind: string; name: string; count: number}[]};
 type TableCard = {id: string; kind: string; name: string; color: "red" | "blue" | "green"; points?: number};
 type Player = { id: number; name: string; bot: boolean; alive: boolean; count: number; accusations: number; tryals: (string | null)[]; tableCards: TableCard[] };
 type PublicEvent = {
@@ -23,7 +24,7 @@ type Snapshot = {
   mode: Mode | null; blackCat: number | null; turnsFinished: number[]; day: number; deckCount: number;
   winner: {team: "town" | "witches"; title: string; reason: string} | null;
   finalSides: {id: number; team: "town" | "witches"}[] | null;
-  players: Player[]; log: PublicEvent[]; tryalsPerPlayer?: number | null;
+  players: Player[]; log: PublicEvent[]; discardPile?: DiscardPile | null; tryalsPerPlayer?: number | null;
   tryalTarget: number | null; deadlineMs: number | null;
   outcome: {kind: "saved" | "eliminated" | "quiet"; target: number | null; text: string} | null;
   you: {seat: number; host: boolean; role: string | null; hand: Card[]; tryals: string[];
@@ -93,6 +94,25 @@ function CardArt({kind, className}: {kind: string; className: string}) {
   return illustratedCards.has(kind)
     ? <span className={`relic-illustration ${className}`} data-art={kind} aria-hidden="true" />
     : <Art id={kind === "black_cat" ? "cat" : kind} className={className} />;
+}
+function DiscardInspector({pile, onClose}: {pile: DiscardPile; onClose: () => void}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return <dialog ref={ref} className="discard-inspector" aria-labelledby="discard-title"
+    onClose={onClose} onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}>
+    <section className="discard-body">
+      <header><div><small>Face-up cards · Public</small><h2 id="discard-title">Discard pile</h2></div>
+        <button type="button" onClick={() => ref.current?.close()} aria-label="Close discard pile">Close</button></header>
+      <p role="status" aria-live="polite"><strong>{pile.total}</strong> {pile.total === 1 ? "card" : "cards"} in the discard pile</p>
+      {pile.cards.length > 0 ? <ul aria-label="Discarded card types">
+        {pile.cards.map(c => <li key={c.kind} data-testid="discard-row">
+          {illustratedCards.has(c.kind) ? <CardArt kind={c.kind} className="discard-card-art"/> :
+            <span className="discard-card-art discard-event" aria-hidden="true">◇</span>}
+          <strong>{c.name}</strong><span aria-label={`${c.count} ${c.count === 1 ? "copy" : "copies"}`}>×{c.count}</span>
+        </li>)}</ul> : <p>The pile is empty.</p>}
+      <p className="discard-hint">This shows the current pile, not the game history. Cards leave it when they go back into the draw deck.</p>
+    </section>
+  </dialog>;
 }
 const cardGuide: Record<string, {tone: string; label: string; target: string}> = {
   accusation: {tone:"red", label:"Red · Accusation", target:"Choose another living player. Piety blocks direct Red cards."},
@@ -236,6 +256,7 @@ function App() {
   const [pickedCard, setPickedCard] = useState<string | null>(null);
   const [grippedCard, setGrippedCard] = useState<string | null>(null);
   const [profileSeat, setProfileSeat] = useState<number | null>(null);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [inspectedCard, setInspectedCard] = useState<string | null>(null);
   const [pickedSeat, setPickedSeat] = useState<number | null>(null);
   const [pickedSource, setPickedSource] = useState<number | null>(null);
@@ -266,7 +287,7 @@ function App() {
   function leave() {
     writeSession(storageKey, null);
     setSeat(null); setTable(null); setOnline(false);
-    resetPreview(); setInspectedCard(null); setProfileSeat(null); setCopied(false); setShownInvite(null);
+    resetPreview(); setInspectedCard(null); setProfileSeat(null); setDiscardOpen(false); setCopied(false); setShownInvite(null);
   }
   function rememberInvite(key: string) {
     writeSession(inviteStorageKey, key);
@@ -668,7 +689,11 @@ function App() {
               <div className="playmat" aria-hidden="true" />
               <div className="table-decks" aria-label="Deck and discard">
                 <div><span aria-hidden="true" className="deck-back">✦</span><small>{table.mode === "match" || table.mode === "opening" ? `${table.deckCount} in deck` : "Draw deck"}</small></div>
-                <div><span aria-hidden="true" className="deck-discard">◇</span><small>Discard</small></div>
+                {table.discardPile ? <button className="discard-trigger" type="button" aria-haspopup="dialog"
+                  aria-label={`Inspect discard pile: ${table.discardPile.total} ${table.discardPile.total === 1 ? "card" : "cards"}`}
+                  onClick={() => setDiscardOpen(true)}>
+                  <span className="deck-discard" aria-hidden="true">{table.discardPile.total}</span><small>Discard</small>
+                </button> : <div><span aria-hidden="true" className="deck-discard">◇</span><small>Discard</small></div>}
               </div>
             </>}
             {seatsVisible.map((p, i) => {
@@ -845,6 +870,7 @@ function App() {
       </div>
       <PublicLog key={table.code} entries={table.log} players={table.players} seatName={me?.name} onLeave={leave} />
     </div>
+    {discardOpen && table.discardPile && <DiscardInspector key={table.code} pile={table.discardPile} onClose={() => setDiscardOpen(false)} />}
     {table.phase !== "lobby" && profilePlayer && <PlayerProfile key={table.code} player={profilePlayer} hasCat={table.blackCat === profilePlayer.id} onClose={() => setProfileSeat(null)} />}
     {inspecting && <CardInspector key={inspecting.id} card={inspecting} ready={blocked === null} blocked={blocked}
       count={inspecting.targets.length} onClose={() => setInspectedCard(null)} onChoose={() => beginCardChoice(inspecting)} />}

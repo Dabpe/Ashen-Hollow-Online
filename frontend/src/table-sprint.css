@@ -241,3 +241,29 @@
   background-image:url('/art/ashen-stocks.webp');background-size:cover;background-position:center;
 }
 .round-table .table-card.stocks-count {background:#254e43;border-color:#85b496;color:#e7f4d0}
+
+.round-table .table-decks .discard-trigger{display:grid;justify-items:center;gap:3px;min-width:44px;padding:0 3px 2px;
+  margin:0;background:transparent;color:inherit;border:0;border-radius:5px;box-shadow:none}
+.round-table .discard-trigger .deck-discard{rotate:0deg;transform:rotate(7deg);border-style:solid;background:#2f6171;font-weight:800}
+.round-table .discard-trigger:hover .deck-discard,.round-table .discard-trigger:focus-visible .deck-discard{
+  border-color:#ffe5a0;color:#ffe5a0;box-shadow:0 0 9px #ffdd8a6e}
+.round-table .discard-inspector{width:min(410px,calc(100vw - 22px));max-height:min(86dvh,640px);
+  border:1px solid #8bbac7;border-radius:14px;background:#15374e;color:#effaf9;padding:0;margin:auto 16px auto auto;
+  box-shadow:0 8px 30px #0b2339d0;overflow:auto}
+.round-table .discard-inspector::backdrop{background:#0b284674}
+.round-table .discard-body{padding:14px;display:grid;gap:10px}
+.round-table .discard-body header{height:auto;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #648893;
+  padding:0 0 8px;background:transparent}
+.round-table .discard-body header small{color:#c0e6e5}
+.round-table .discard-body h2{margin:3px 0 0;color:#ffe9bd;font-size:1.35rem}
+.round-table .discard-body p,.round-table .discard-body ul{margin:0}
+.round-table .discard-body p{font-size:.83rem}
+.round-table .discard-body ul{display:grid;gap:5px;padding:0;list-style:none}
+.round-table .discard-body li{display:grid;align-items:center;grid-template-columns:34px 1fr auto;gap:7px;padding:5px 7px;
+  font-size:.84rem;background:#244d63;border:1px solid #577f90;border-radius:8px}
+.round-table .discard-card-art{display:block;width:31px;height:31px;border-radius:5px}
+.round-table .discard-event{display:grid;place-items:center;background:#46536b;border:1px solid #91a5b5}
+.round-table .discard-body li>span:last-child{padding:2px 5px;border-radius:6px;color:#ffebac;background:#224257;font-weight:800}
+.round-table .discard-body .discard-hint{font-size:.71rem;color:#bed9e2}
+@media(max-width:760px){.round-table .discard-inspector{width:min(100%,470px);max-width:100%;
+ max-height:73dvh;margin:auto auto 0;border-radius:14px 14px 0 0}}
