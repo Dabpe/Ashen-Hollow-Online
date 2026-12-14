@@ -1,7 +1,9 @@
-import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import "./art-pass.css";
+import "./table-sprint.css";
+import { GripCard, PublicFlight } from "./card-motion";
 
 type Phase = "lobby" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
@@ -13,7 +15,7 @@ type Player = { id: number; name: string; bot: boolean; alive: boolean; count: n
 type PublicEvent = {
   id: number; text: string; day: number;
   kind: "table" | "turn" | "card" | "draw" | "reveal" | "cat" | "night" | "dawn";
-  actor?: number; target?: number; source?: number;
+  actor?: number; target?: number; source?: number; cardKind?: string; cardName?: string;
 };
 type Snapshot = {
   code: string; phase: Phase; revision: number; active: number | null;
@@ -45,12 +47,17 @@ function writeSession(key: string, value: string | null) {
   } catch { /* The current tab can still play with its in-memory seat. */ }
 }
 const portraits = ["hedgehog", "hare", "fox", "owl"];
+const namedPortraits: Record<string,string> = {
+  moss:"hedgehog", fern:"hare", rowan:"fox", bramble:"owl", reed:"frog", hazel:"squirrel", alder:"badger",
+};
+const portraitFor = (p: Player) => namedPortraits[p.name.trim().toLowerCase()] ?? portraits[p.id];
 function Art({id, className = ""}: {id: string; className?: string}) {
+  if (Object.values(namedPortraits).includes(id)) return <span className={`cast-portrait ${className}`} data-animal={id} aria-hidden="true" />;
   return <svg className={className} viewBox="0 0 96 80" aria-hidden="true" focusable="false">
     <use href={`/woodland.svg#${id}`} />
   </svg>;
 }
-const illustratedCards = new Set(["evidence", "accusation", "alibi"]);
+const illustratedCards = new Set(["evidence", "accusation", "witness", "alibi", "piety", "asylum", "curse", "scapegoat", "black_cat"]);
 function CardArt({kind, className}: {kind: string; className: string}) {
   return illustratedCards.has(kind)
     ? <span className={`relic-illustration ${className}`} data-art={kind} aria-hidden="true" />
@@ -189,11 +196,13 @@ function App() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const locked = useRef(false);
+  const decisionTouch = useRef<{id: number; el: HTMLButtonElement; x: number; y: number} | null>(null);
   const [online, setOnline] = useState(false);
   const [mode, setMode] = useState<Mode>("match");
   const [fill, setFill] = useState(true);
   const [preset, setPreset] = useState("guard_save");
   const [pickedCard, setPickedCard] = useState<string | null>(null);
+  const [grippedCard, setGrippedCard] = useState<string | null>(null);
   const [inspectedCard, setInspectedCard] = useState<string | null>(null);
   const [pickedSeat, setPickedSeat] = useState<number | null>(null);
   const [pickedSource, setPickedSource] = useState<number | null>(null);
@@ -219,7 +228,7 @@ function App() {
     setSeat(key);
   }
   function resetPreview() {
-    setPickedCard(null); setPickedSeat(null); setPickedSource(null); setPickedTableCard(null); setPickedSlot(null);
+    setGrippedCard(null); setPickedCard(null); setPickedSeat(null); setPickedSource(null); setPickedTableCard(null); setPickedSlot(null);
   }
   function leave() {
     writeSession(storageKey, null);
@@ -363,7 +372,7 @@ function App() {
     const tick = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(tick);
   }, [table?.deadlineMs]);
-  useEffect(() => { resetPreview(); setInspectedCard(null); }, [table?.phase, table?.code]);
+  useEffect(() => { resetPreview(); setInspectedCard(null); }, [table?.phase, table?.code, table?.active]);
 
   async function entry(mode: "host" | "join") {
     if (locked.current) return;
@@ -404,10 +413,10 @@ function App() {
   }
 
   const frame = (content: React.ReactNode, theme = "") => (
-    <div className={`shell art-draft ${theme}`}>
+    <div className={`shell art-draft round-table ${theme}`}>
       <header className="brand"><span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 40 48" fill="none"><path d="M20 3v7m-5 0a5 5 0 0 1 10 0M12 14h16l5 8H7l5-8Zm-2 8 4 17h12l4-17M12 39h16v5H12z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/><path d="M20 25c-1 4-4 5-4 8a4 4 0 0 0 8 0c0-2-2-4-4-8Z" fill="currentColor"/></svg>
-      </span><div>Ashen Hollow<small>FRIENDS PLAYTEST · ART DRAFT</small></div>
+      </span><div>Ashen Hollow<small>FRIENDS PLAYTEST · ONE ROUND</small></div>
         {table && <span className="room-label">Room <b>{table.code}</b></span>}
       </header>
       <main>{content}</main>
@@ -451,6 +460,7 @@ function App() {
   );
   const me = table.players[table.you.seat];
   const card = table.you.hand.find(c => c.id === pickedCard);
+  const gripped = table.you.hand.find(c => c.id === grippedCard);
   const inspecting = me?.alive ? table.you.hand.find(c => c.id === inspectedCard) : undefined;
   const blocked = !table.you.canPlay ? "You can read your cards while waiting for your turn."
     : !online ? "Wait for the table to reconnect before playing."
@@ -491,6 +501,52 @@ function App() {
     || (!!n && !n.locked && n.targets.includes(p.id)) || (!!dawn && !dawn.locked)
   );
   const canConfirm = !!selected && canTarget(selected) && (!curse || !!bluePick) && (!scapegoat || !!source);
+  function confirmPlay() {
+    if (!card || !selected || !canConfirm || pending || !online) return;
+    void run({type:"play",card_id:card.id,target:selected.id,source:source?.id,table_card_id:bluePick?.id});
+  }
+  function beginTouch(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (e.pointerType === "touch") decisionTouch.current={id:e.pointerId,el:e.currentTarget,x:e.clientX,y:e.clientY};
+  }
+  function finishTouch(e: ReactPointerEvent<HTMLButtonElement>, action: () => void) {
+    // Handle a new explicit tap even while the browser suppresses compatibility clicks
+    // from a completed drag. Ending a drag or scroll over a button is not a tap.
+    if (e.pointerType !== "touch") return;
+    const start=decisionTouch.current;
+    decisionTouch.current=null;
+    if (!start || start.id!==e.pointerId || start.el!==e.currentTarget || e.currentTarget.disabled ||
+      Math.hypot(start.x-e.clientX,start.y-e.clientY)>10 ||
+      !e.currentTarget.contains(document.elementFromPoint(e.clientX,e.clientY))) return;
+    e.preventDefault();
+    action();
+  }
+  const stagedSeat = table.you.canPlay && card ? (selected ?? (scapegoat ? source : undefined)) : undefined;
+  function legalDrop(next: Card, id: number) {
+    if (!table?.you.canPlay || pending || !online || !table.players.some(p => p.id === id && p.alive)) return false;
+    if (next.kind === "scapegoat" && next.id === pickedCard && source)
+      return id !== table.you.seat && id !== source.id;
+    return next.targets.includes(id);
+  }
+  function dropCard(next: Card, id: number | null): boolean {
+    setGrippedCard(null);
+    if (id === null || !legalDrop(next,id)) return false;
+    setInspectedCard(null);
+    if (next.kind === "scapegoat" && pickedCard === next.id && source) {
+      setPickedSeat(id);
+    } else {
+      setPickedCard(next.id);
+      setPickedSource(next.kind === "scapegoat" ? id : null);
+      setPickedSeat(next.kind === "scapegoat" ? null : id);
+    }
+    setPickedTableCard(null);
+    return true;
+  }
+  const lastPlay = [...table.log].reverse().find(e => e.day === table.day && e.kind === "card" && e.cardKind);
+  const wasPlayedBy = table.players.find(p => p.id === lastPlay?.actor);
+  const clearingLight = isNight || table.phase === "confession" ? "night" : isDawn || dawnReportLike() ? "dawn" : "day";
+  function dawnReportLike() {
+    return table?.phase === "morning" || (table?.mode === "scripted" && table?.phase === "complete");
+  }
   function chooseSeat(id: number) {
     if (scapegoat && !source) { setPickedSource(id); setPickedSeat(null); }
     else { setPickedSeat(id); setPickedTableCard(null); }
@@ -541,7 +597,7 @@ function App() {
     </section>}
     {table.phase !== "lobby" && <section className="turn-guide" aria-label="Table at a glance">
       <div className="turn-readout">
-        {active && <Art id={portraits[active.id]} className="turn-portrait" />}
+        {active && <Art id={portraitFor(active)} className="turn-portrait" />}
         <div>
           <span className="turn-caption">{active ? "Turn in progress" : "Table status"}</span>
           <strong data-testid="turn-owner" aria-live="polite">{publicStatus}</strong>
@@ -556,11 +612,11 @@ function App() {
     </section>}
     <div className="game-grid">
       <div className="game-main">
-        <section className="table panel" id="public-table" aria-label="Public table">
+        <section className={`table panel${table.phase === "lobby" ? "" : " seated-table"}`} id="public-table" aria-label="Public table">
           <div className="tabletitle"><h2>Public table</h2><span>{table.mode === "match" ? `${table.deckCount} in deck` : table.mode === "opening" && table.blackCat !== null ? `${table.turnsFinished.length} turns finished` : `${table.players.length}/4 seats`}</span></div>
           {dawnReport && <div className={`dawn-report dawn-${dawnReport.kind}`} role="status" aria-label="Dawn report">
             <div className="dawn-report-head">
-              {dawnSeat && <Art id={portraits[dawnSeat.id]} className="dawn-portrait" />}
+              {dawnSeat && <Art id={portraitFor(dawnSeat)} className="dawn-portrait" />}
               <div><p className="overline">Dawn report</p>
                 <h3>{dawnReport.kind === "quiet" ? "Quiet night" :
                   `${dawnSeat?.name ?? "Player"} ${dawnReport.kind === "saved" ? "survived" : "was eliminated"}`}</h3>
@@ -571,21 +627,44 @@ function App() {
               onClick={() => void run({type:"continue"})}>Continue to Day {table.mode === "match" ? table.day+1 : 2}</button> : <p>Waiting for the host to continue.</p>)}
             {table.phase === "complete" && <p>Back to daylight. This demo stops here, before a full match or final victory.</p>}
           </div>}
-          <div className="seats">
-            {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`} className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""}`}>
-              <Art id={portraits[i]} className="seat-portrait" /><strong>{p.name}{i === table.you.seat ? " (you)" : ""}</strong>
+          <div className="seats forest-clearing" data-light={clearingLight}>
+            <div className="forest-scene" aria-hidden="true" />
+            <div className="forest-light" aria-hidden="true"><i className="forest-moon"/><i className="forest-lamp left"/><i className="forest-lamp right"/></div>
+            {table.phase !== "lobby" && <>
+              <div className="playmat" aria-hidden="true" />
+              <div className="table-decks" aria-label="Deck and discard">
+                <div><span aria-hidden="true" className="deck-back">✦</span><small>{table.mode === "match" || table.mode === "opening" ? `${table.deckCount} in deck` : "Draw deck"}</small></div>
+                <div><span aria-hidden="true" className="deck-discard">◇</span><small>Discard</small></div>
+              </div>
+            </>}
+            {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`}
+              data-position={(i - table.you.seat + 4) % 4}
+              data-drop-seat={table.phase === "day" ? p.id : undefined}
+              className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""} ${gripped && legalDrop(gripped,p.id) ? "drop-ready" : ""}`}>
+              <span className="seat-anchor"><Art id={portraitFor(p)} className="seat-portrait" /></span><strong>{p.name}{i === table.you.seat ? " (you)" : ""}</strong>
               {cardPass && conspiracyTarget?.id === p.id && <span className="left-neighbor">Your left neighbor</span>}
               {table.blackCat === p.id && <span className="black-cat"><Art id="cat" /> Black Cat</span>}
               {p.alive && table.active === i && <span className="turn-seat-tag">{table.phase === "tryal" ? "Resolving Tryal" : "Active turn"}</span>}
-              <small>{!p.alive ? "Eliminated" : p.bot ? "Demo seat" : table.active === i ? "In play" : table.turnsFinished.includes(i) ? "Turn finished" : "Seated"}</small>
+              <small className="seat-status">{!p.alive ? "Eliminated" : p.bot ? "Demo seat" : table.active === i ? "In play" : table.turnsFinished.includes(i) ? "Turn finished" : "Seated"}</small>
               {table.phase !== "lobby" && <><small>{p.count} cards · {p.accusations} accusations</small><div className="tryal-backs">{p.tryals.map((face,j) => <span key={j} title={face || "Face-down Tryal"}>{face || "▧"}</span>)}</div></>}
               {p.tableCards.some(c => c.kind !== "black_cat") && <ul className="table-cards" aria-label={`Cards on ${p.name}’s table`}>
                 {p.tableCards.filter(c => c.kind !== "black_cat").map(c =>
                   <li key={c.id} className={`table-card ${c.color}`}>{c.name}{c.color === "red" && ` · ${c.points}`}</li>)}
               </ul>}
+              {lastPlay?.target === p.id && wasPlayedBy && <span className="seat-result">
+                {lastPlay.cardName} from {wasPlayedBy.name}
+              </span>}
+              {stagedSeat?.id === p.id && card && <aside className={`parked-card card-tone-${guideFor(card).tone}`}
+                data-testid="parked-card" aria-label={`Private preview: ${card.name} by ${p.name}`}>
+                <span className="parked-caption">Only you · Preview</span>
+                <CardArt kind={card.kind} className="parked-art" /><strong>{card.name}</strong>
+                <small>{selected ? "Waiting for confirmation" : "Choose a destination"}</small>
+              </aside>}
               {canTarget(p) && <button className="target" aria-pressed={p.id === pickedSeat} onClick={() => chooseSeat(p.id)} disabled={pending || !online}>{dawn ? "Place by" : n?.kind === "protect" ? "Protect" : scapegoat ? (source ? "Move to" : "Move from") : "Select"} {p.name}</button>}
             </div> : <div className="seat empty" key={i}>Empty seat</div>)}
           </div>
+          {table.phase !== "lobby" && <PublicFlight room={table.code} events={table.log} online={online} viewerSeat={table.you.seat}
+            drawFace={kind => <CardArt kind={kind} className="flight-art"/>} />}
           {table.phase === "lobby" && <div className="moment">
             <p>Invite friends with <strong>{table.code}</strong>. The small-deck match and the opening playtest are for four human players.</p>
             <button onClick={() => void copyRoom()}>{copied ? "Invite copied" : "Copy invite link"}</button>
@@ -621,7 +700,7 @@ function App() {
           </div>}
           {table.phase === "day" && <p className="moment">{table.you.canPass ? "No legal play or draw is available. Pass to the next living seat." :
             scapegoat && card ? (source ? `Now choose where to move ${source.name}’s cards.` : "Choose a seat to move cards from.") : table.you.canPlay ? (table.you.canDraw ? "Inspect a card in your hand, or draw two to end your turn." : "Play another card if you can, or end your turn.") :
-            "Watch confirmed actions in the log. Private previews aren’t shown to other players."}</p>}
+            "Watch the card travel to its target. Private choices stay hidden."}</p>}
           {table.phase === "tryal" && tryal && <div className="moment">
             <p>{tryal.name} reached the threshold. {table.you.canReveal ? "Choose a face-down Tryal." : "Wait for the active player to choose a Tryal."}</p>
             {table.you.canReveal && <div className="buttons">
@@ -683,19 +762,7 @@ function App() {
           <h2>Only you <span>{table.you.role || "Spectating"}</span></h2>
           {me?.alive ? <><p className="tryals-own">Your Tryals: {table.you.tryals.join(" · ")}</p>
             {table.you.conspiracyReceived && <p className="conspiracy-receipt"><strong>Last Conspiracy:</strong> You received {table.you.conspiracyReceived}.</p>}
-            {table.you.hand.length > 0 && <p className="hand-hint">Tap or click a card to read it. Nothing is played until you confirm.</p>}
-            <div className="hand-cards" role="group" aria-label="Cards in your hand">
-              {table.you.hand.map(c => {
-                const ready = table.you.canPlay && online && !pending && c.targets.length > 0;
-                return <button key={c.id} className={`card card-tone-${guideFor(c).tone}${ready ? " is-playable" : ""}`}
-                  type="button" aria-label={`Inspect ${c.name}`} aria-haspopup="dialog"
-                  data-chosen={pickedCard === c.id} onClick={() => setInspectedCard(c.id)}>
-                  <CardArt kind={c.kind} className="card-art" />
-                  <strong>{c.name}</strong>
-                  <small>{pickedCard === c.id ? "Chosen" : ready ? "Playable" : "Inspect"}</small>
-                </button>;
-              })}
-            </div>
+            {table.you.hand.length > 0 && <p className="hand-hint">Drag to a seat or tap to inspect. Nothing is played until you confirm.</p>}
             {table.you.canPlay && <div className="hand-actions">
               {card && <p>{preview()} {!selected && <a className="preview-link" href="#public-table">Go to the table</a>}</p>}
               {curse && selected && <div className="buttons curse-options" role="group" aria-label="Choose a Blue card to discard">
@@ -703,16 +770,31 @@ function App() {
                   onClick={()=>setPickedTableCard(c.id)}>Discard {c.name}</button>)}
               </div>}
               <div className="buttons">
-                {card && <button disabled={pending || !online} onClick={resetPreview}>Cancel preview</button>}
+                {card && <button disabled={pending} onPointerDown={beginTouch} onPointerUp={e=>finishTouch(e,resetPreview)} onClick={resetPreview}>Cancel preview</button>}
                 {scapegoat && source && <button disabled={pending || !online} onClick={()=>{setPickedSource(null);setPickedSeat(null);}}>Change source</button>}
-                {card && <button className="gold" disabled={pending || !online || !canConfirm} onClick={() => selected && void run({
-                  type:"play",card_id:card.id,target:selected.id,source:source?.id,table_card_id:bluePick?.id,
-                })}>Confirm play</button>}
+                {card && <button className="gold" disabled={pending || !online || !canConfirm}
+                  onPointerDown={beginTouch} onPointerUp={e=>finishTouch(e,confirmPlay)} onClick={confirmPlay}>Confirm play</button>}
                 {table.you.canDraw && <button disabled={pending || !online} onClick={() => void run({type:"draw"})}>Draw 2 and end</button>}
                 {table.you.canPass && <button disabled={pending || !online} onClick={() => void run({type:"pass"})}>Pass turn</button>}
                 {table.you.canEnd && <button disabled={pending || !online} onClick={() => void run({type:"end"})}>End turn</button>}
               </div>
             </div>}
+            <div className={`hand-cards${table.you.hand.length <= 6 ? " fanned" : " wide-hand"}`} role="group" aria-label="Cards in your hand">
+              {table.you.hand.map(c => {
+                const ready = table.you.canPlay && online && !pending && c.targets.length > 0;
+                return <GripCard key={c.id} ready={ready} label={`Inspect ${c.name}`} tone={guideFor(c).tone}
+                  chosen={pickedCard === c.id} onInspect={() => setInspectedCard(c.id)}
+                  onLift={() => {
+                    if (pickedCard && !(c.kind === "scapegoat" && pickedCard === c.id && source && !selected))
+                      resetPreview();
+                    setGrippedCard(c.id);
+                  }} onRelease={id => dropCard(c,id)}>
+                  <CardArt kind={c.kind} className="card-art" />
+                  <strong>{c.name}</strong>
+                  <small>{pickedCard === c.id ? "Chosen" : ready ? "Playable" : "Inspect"}</small>
+                </GripCard>;
+              })}
+            </div>
           </> : <p>You can watch the public table. Your private hand and actions are closed.</p>}
         </section>}
       </div>
@@ -720,6 +802,6 @@ function App() {
     </div>
     {inspecting && <CardInspector key={inspecting.id} card={inspecting} ready={blocked === null} blocked={blocked}
       count={inspecting.targets.length} onClose={() => setInspectedCard(null)} onChoose={() => beginCardChoice(inspecting)} />}
-  </>,dawnReport ? "at-dawn" : isDawn || isNight || table.phase === "confession" ? "at-night" : "at-day");
+  </>,`at-${clearingLight}${table.phase === "lobby" ? " in-lobby" : ""}`);
 }
 createRoot(document.getElementById("root")!).render(<App/>);

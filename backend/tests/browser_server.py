@@ -8,6 +8,16 @@ start_opening = Table.start_opening
 
 def start_with_browser_fixture(self, deadline_ms, mode="opening"):
     start_opening(self, deadline_ms, mode)
+    if mode == "match" and tuple(seat.name for seat in self.seats) == ("Reed", "Fern", "Rowan", "Bramble"):
+        # Production game logic, with a predictable Day round and no early interruption.
+        for i, seat in enumerate(self.seats):
+            seat.tryals = ["Not a Witch"] * 5
+            seat.witch_aligned = i == 3
+            seat.hand = [(f"round-only-{i}-{j}", k) for j, k in enumerate(("evidence","alibi","accusation"))]
+        self.seats[3].tryals[0] = "Witch"
+        self.seats[1].tryals[0] = "Constable"
+        self.deck = [NIGHT_CARD, CONSPIRACY_CARD] + [(f"round-draw-{i}", "alibi") for i in range(9)]
+        return
     if mode != "match" or tuple(seat.name for seat in self.seats) != TABLE_CARD_NAMES:
         return
     for i, (seat, kinds) in enumerate(zip(self.seats, (

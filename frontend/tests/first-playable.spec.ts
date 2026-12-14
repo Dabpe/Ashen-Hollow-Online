@@ -24,14 +24,15 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       const shell = (viewer: typeof page) => viewer.locator(".art-draft");
       await expect(shell(page)).toHaveClass(/(?:^| )at-day(?: |$)/);
       const scene = page.locator(".stage-landscape");
-      await expect(scene).toHaveCSS("background-image", /lantern-village\.webp/);
+      await expect(scene).toHaveCSS("background-image", /sunleaf-clearing\.webp/);
       const warm = await scene.evaluate(el => getComputedStyle(el).filter);
+      await expect(page.locator(".forest-clearing")).toHaveAttribute("data-light", "day");
       for (const art of ["evidence", "accusation", "alibi"]) {
         await expect(page.locator(`.hand-cards .relic-illustration[data-art="${art}"]`))
-          .toHaveCSS("background-image", /woodland-relics\.webp/);
+          .toHaveCSS("background-image", /sunleaf-moves-a\.webp/);
       }
       if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1")
-        await page.screenshot({path: testInfo.outputPath("s11-table-desktop.png"),fullPage:true,animations:"disabled"});
+        await page.screenshot({path: testInfo.outputPath("s12-table-day.png"),fullPage:true,animations:"disabled"});
       await expect(phone.getByTestId("turn-owner")).toHaveText("Moss is taking the turn");
       await expect(page.getByTestId("turn-owner")).toHaveText("You’re taking the turn");
       await expect(phone.getByTestId("seat-0").getByText("Active turn",{exact:true})).toBeVisible();
@@ -45,11 +46,11 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await phoneCard.tap();
       const phonePreview = phone.getByRole("dialog");
       await expect(phonePreview).toBeVisible();
-      await expect(phonePreview.locator(".relic-illustration")).toHaveCSS("background-image", /woodland-relics\.webp/);
+      await expect(phonePreview.locator(".relic-illustration")).toHaveCSS("background-image", /sunleaf-moves-a\.webp/);
       await expect(phonePreview.getByText("You can read your cards while waiting for your turn.")).toBeVisible();
       await expect(phonePreview.getByRole("button", {name:"Choose a target"})).toBeDisabled();
       if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1")
-        await phone.screenshot({path: testInfo.outputPath("s11-card-phone.png"),animations:"disabled"});
+        await phone.screenshot({path: testInfo.outputPath("s12-inspector-phone.png"),animations:"disabled"});
       await phonePreview.getByRole("button", {name:"Close card"}).tap();
 
       const evidence = page.getByRole("button", {name:"Inspect Evidence",exact:true});
@@ -106,9 +107,11 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await expect(phone.getByTestId("turn-owner")).toHaveText("Night choices are private");
       await expect(shell(phone)).toHaveClass(/(?:^| )at-night(?: |$)/);
       expect(await phone.locator(".stage-landscape").evaluate(el => getComputedStyle(el).filter)).not.toEqual(warm);
+      await expect(phone.locator(".forest-clearing")).toHaveAttribute("data-light","night");
+      await expect(phone.locator(".forest-scene")).toHaveCSS("background-image", /sunleaf-clearing\.webp/);
       if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1") {
         await page.evaluate(() => window.scrollTo(0,0));
-        await page.screenshot({path: testInfo.outputPath("s11-night-desktop.png"),animations:"disabled"});
+        await page.screenshot({path: testInfo.outputPath("s12-table-night.png"),animations:"disabled"});
       }
       const report = (viewer: typeof page)=>viewer.getByRole("status",{name:"Dawn report"});
       await expect(report(phone)).toHaveCount(0);
@@ -116,6 +119,7 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await expect(report(phone).getByRole("heading",{name:verdict,exact:true})).toBeVisible();
       await expect(report(page).getByRole("heading",{name:verdict,exact:true})).toBeVisible();
       await expect(shell(phone)).toHaveClass(/(?:^| )at-dawn(?: |$)/);
+      await expect(phone.locator(".forest-clearing")).toHaveAttribute("data-light","dawn");
       await expect(report(phone)).not.toContainText(/Rowan|Bramble/);
       if(process.env.ASHEN_CAPTURE === "1" && outcome === "guard_save")
         await phone.screenshot({path:testInfo.outputPath("sprint9-phone-dawn.png"),fullPage:true});
