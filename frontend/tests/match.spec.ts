@@ -1,7 +1,8 @@
 import {test, expect, devices} from "@playwright/test";
 
-for (const save of [true, false]) {
-  test(`small-deck match resumes after ${save ? "Guard save" : "elimination"}`, async ({browser,baseURL},info) => {
+for (const scenario of ["guard-save", "elimination", "town-victory"] as const) {
+  const save = scenario === "guard-save";
+  test(`small-deck match: ${scenario}`, async ({browser,baseURL},info) => {
     test.setTimeout(60000);
     const names=["Moss","Fern","Rowan","Bramble"];
     const contexts=await Promise.all(names.map((_,i)=>browser.newContext(i===1?{...devices["Pixel 7"],baseURL}:{baseURL})));
@@ -50,6 +51,20 @@ for (const save of [true, false]) {
       await pages[guard].getByRole("button",{name:`Protect ${names[protectedSeat]}`,exact:true}).click();
       await pages[guard].getByRole("button",{name:"Lock protection",exact:true}).click();
       await expect(pages[observer].getByRole("heading",{name:"Confess or stay silent?",exact:true})).toBeVisible({timeout:9500});
+      if(scenario==="town-victory"){
+        const witchView=pages[witch];
+        await witchView.getByRole("button",{name:/^Tryal \d+: Witch$/}).click();
+        await witchView.getByRole("button",{name:"Confess with selected Tryal",exact:true}).click();
+        await expect(pages[target].getByText(new RegExp(`${names[witch]} confessed`))).toHaveCount(0);
+        for(const p of pages){
+          await expect(p.getByRole("heading",{name:"The town wins",exact:true})).toBeVisible({timeout:9000});
+          await expect(p.getByRole("status").getByText("Every Witch Tryal was revealed.",{exact:true})).toBeVisible();
+          await expect(p.getByRole("button",{name:/Continue to Day/})).toHaveCount(0);
+        }
+        if(process.env.ASHEN_CAPTURE==="1")
+          await host.screenshot({path:info.outputPath("town-victory.png"),fullPage:false});
+        return;
+      }
       await pages[observer].getByRole("button",{name:"Tryal 1: Not a Witch",exact:true}).click();
       await pages[observer].getByRole("button",{name:"Confess with selected Tryal",exact:true}).click();
       await expect(pages[target].getByText(new RegExp(`${names[observer]} confessed`))).toHaveCount(0);
