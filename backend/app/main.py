@@ -7,13 +7,16 @@ import secrets
 import time
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .access import COOKIE, MAX_AGE, PlaytestAccess
 from .game import Mode, Preset, RuleError, Table
 
-app = FastAPI(title="Ashen Hollow · First Playable")
+playtest_access = PlaytestAccess.from_env()
+app = FastAPI(title="Ashen Hollow", docs_url=None, redoc_url=None, openapi_url=None)
 NIGHT_MS = max(400, int(os.environ.get("ASHEN_NIGHT_MS", "24000")))
 DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "20000")))
 MATCH_SLOT_MS = max(400, int(os.environ.get("ASHEN_MATCH_SLOT_MS", "12000")))
@@ -28,6 +31,10 @@ TokenHeader = Annotated[str | None, Header(alias="Authorization")]
 
 class StrictBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class Invite(StrictBody):
+    key: Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
 
 class Identity(StrictBody):
@@ -139,6 +146,35 @@ async def phase_clock(room: Room) -> None:
             room.publish()
 
 
+@app.middleware("http")
+async def gate_rooms(request: Request, call_next):
+    path = request.url.path
+    if (path == "/api/rooms" or path.startswith("/api/rooms/")) and not playtest_access.allowed(request.cookies.get(COOKIE)):
+        return JSONResponse({"detail": "Open the playtest invite first."}, status_code=401,
+                            headers={"Cache-Control": "no-store"})
+    response = await call_next(request)
+    if path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/api/access")
+async def access_status(request: Request):
+    return {"required": playtest_access.required, "allowed": playtest_access.allowed(request.cookies.get(COOKIE)),
+            "inviteBase": playtest_access.public_origin or playtest_access.lan_origin}
+
+
+@app.post("/api/access")
+async def admit_playtester(data: Invite, response: Response):
+    if playtest_access.required:
+        if not playtest_access.accepts_key(data.key):
+            raise HTTPException(403, "That playtest key doesn’t match. Check the invite.")
+        response.set_cookie(COOKIE, playtest_access.issue(), secure=True, httponly=True,
+                            samesite="lax", max_age=MAX_AGE, path="/")
+    return {"required": playtest_access.required, "allowed": True,
+            "inviteBase": playtest_access.public_origin or playtest_access.lan_origin}
+
+
 @app.get("/api/health")
 async def health():
     return {"ok": True}
@@ -193,6 +229,9 @@ async def act(code: str, action: Action, authorization: TokenHeader = None):
 
 @app.websocket("/ws/{code}")
 async def watch(socket: WebSocket, code: str):
+    if not playtest_access.socket_allowed(socket.headers.get("origin"), socket.cookies.get(COOKIE)):
+        await socket.close(code=1008)
+        return
     await socket.accept()
     try:
         room = get_room(code)

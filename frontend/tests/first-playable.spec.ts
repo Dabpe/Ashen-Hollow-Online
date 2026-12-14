@@ -11,6 +11,7 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       const code = (await page.locator(".room-label b").innerText()).trim();
       await phone.goto(`/?room=${code}`);
       await phone.getByLabel("Display name").fill("Fern");
+      const actionLog = phone.getByRole("complementary",{name:"Public action log"});
       const frames: string[] = [];
       phone.on("websocket", ws => ws.on("framereceived", f => frames.push(String(f.payload))));
       await phone.getByRole("button", {name:"Join table"}).click();
@@ -25,13 +26,13 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await page.getByRole("button", {name:"Select Fern"}).click();
       await expect(phone.getByText(/Preview:/)).toHaveCount(0);
       await page.getByRole("button", {name:"Confirm play"}).click();
-      await expect(phone.getByText(/Moss played Evidence on Fern: 4 → 7/)).toBeVisible();
+      await expect(actionLog.getByText(/Moss played Evidence on Fern: 4 → 7/)).toBeVisible();
       await page.getByRole("button",{name:"Tryal 1",exact:true}).click();
       await page.getByRole("button",{name:"Reveal selected Tryal"}).click();
-      await expect(phone.getByText(/Moss revealed Fern/)).toBeVisible();
+      await expect(actionLog.getByText(/Moss revealed Fern/)).toBeVisible();
       await phone.reload();
       await expect(phone.getByText("Your seat: Fern")).toBeVisible();
-      await expect(phone.getByText(/Moss revealed Fern/)).toBeVisible();
+      await expect(actionLog.getByText(/Moss revealed Fern/)).toBeVisible();
       await expect(phone.getByLabel("Public table")).toBeVisible();
       expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(420);
       expect(frames.length).toBeGreaterThan(1);

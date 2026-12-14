@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -30,3 +30,33 @@ jobs:
         working-directory: frontend
       - run: npm run test:e2e
         working-directory: frontend
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check the private preview image
+        run: |
+          set -euo pipefail
+          docker build --tag ashen-playtest .
+          export ASHEN_PLAYTEST_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          docker run --detach --name ashen-ci-preview \
+            -p 127.0.0.1:8099:8000 -e ASHEN_PLAYTEST_KEY \
+            -e ASHEN_PUBLIC_ORIGIN=https://playtest.example ashen-playtest
+          trap 'docker rm -f ashen-ci-preview >/dev/null' EXIT
+          ready=0
+          for attempt in $(seq 1 25); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8099/api/health; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then
+            docker logs ashen-ci-preview
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:8099/ | grep -q 'Ashen Hollow'
+          code="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+            -d '{"name":"Alder"}' http://127.0.0.1:8099/api/rooms)"
+          test "$code" = 401
