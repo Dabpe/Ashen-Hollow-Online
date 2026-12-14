@@ -81,6 +81,7 @@ class MatchTests(unittest.TestCase):
             {key: entry[key] for key in ("kind", "day", "actor", "target")},
             {"kind": "card", "day": 1, "actor": actor, "target": other},
         )
+        self.assertEqual((entry["cardKind"], entry["cardName"]), ("evidence", "Evidence"))
         self.assertNotIn("private-example-uid", str(entry))
         self.command(actor, "end")
         self.table.deck = [NIGHT_CARD]

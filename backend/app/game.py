@@ -19,6 +19,8 @@ class PublicEvent(TypedDict):
     actor: NotRequired[int]
     target: NotRequired[int]
     source: NotRequired[int]
+    cardKind: NotRequired[str]
+    cardName: NotRequired[str]
 
 
 NIGHT_CARD = ("special-night", "night")
@@ -100,7 +102,7 @@ class Table:
     accepted: dict[tuple[int, str], None] = field(default_factory=dict)
 
     def event(self, text: str, *, kind: EventKind = "table", actor: int | None = None,
-              target: int | None = None, source: int | None = None) -> None:
+              target: int | None = None, source: int | None = None, card: str | None = None) -> None:
         """Append a confirmed public event, never a private choice or hand card ID."""
         self.revision += 1
         public: PublicEvent = {"id": self.revision, "text": text, "kind": kind, "day": self.day_number}
@@ -110,6 +112,8 @@ class Table:
             public["target"] = target
         if source is not None:
             public["source"] = source
+        if kind == "card" and card in CARDS:
+            public["cardKind"], public["cardName"] = card, CARDS[card][0]
         self.log.append(public)
 
     def add_seat(self, name: str, token: str) -> int:
@@ -332,7 +336,7 @@ class Table:
             self.discard.append(card)
             names = ", ".join(CARDS[k][0] for k in moving)
             self.event(f"{player.name} played Scapegoat: moved {names} from {self.seats[source].name} to {self.seats[target_id].name}.",
-                       kind="card", actor=actor, source=source, target=target_id)
+                       kind="card", actor=actor, source=source, target=target_id, card=kind)
         elif target_id not in targets:
             if kind in RED:
                 raise RuleError("Piety blocks direct red cards on that seat.")
@@ -344,21 +348,21 @@ class Table:
             self.remove_blue(target_id, removed)
             self.discard.append(card)
             self.event(f"{player.name} played Curse: discarded {CARDS[removed[1]][0]} from {self.seats[target_id].name}.",
-                       kind="card", actor=actor, target=target_id)
+                       kind="card", actor=actor, target=target_id, card=kind)
         elif kind in BLUE:
             if kind == "black_cat":
                 self.black_cat = target_id
             else:
                 self.seats[target_id].blue_cards.append(card)
             self.event(f"{player.name} placed {name} with {self.seats[target_id].name}.",
-                       kind="card", actor=actor, target=target_id)
+                       kind="card", actor=actor, target=target_id, card=kind)
         else:
             target = self.seats[target_id]
             before = target.accusations
             self.update_pressure(target, card, change)
             self.check_accusation_threshold(target_id)
             self.event(f"{player.name} played {name} on {target.name}: {before} → {target.accusations} accusations.",
-                       kind="card", actor=actor, target=target_id)
+                       kind="card", actor=actor, target=target_id, card=kind)
         player.hand.remove(card)
         self.played = True
 
