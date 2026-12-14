@@ -27,6 +27,7 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
       await pages[i].getByRole("button",{name:"Join table"}).click();
       await expect(host.getByText(`${names[i]} took a seat.`,{exact:true})).toBeVisible();
     }
+    await expect(host.getByText("4 players · 5 starting Tryals each · set automatically")).toBeVisible();
     await host.getByRole("button",{name:"Start first Dawn"}).click();
     await Promise.all(pages.map(async (p)=>await expect(p.getByRole("heading",{name:"The lanterns are low"})).toBeVisible()));
     let totalDawnControls=0;

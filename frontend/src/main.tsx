@@ -4,6 +4,7 @@ import "./style.css";
 import "./art-pass.css";
 import "./table-sprint.css";
 import { GripCard, PublicFlight } from "./card-motion";
+import { characterPreviews } from "./character-preview";
 
 type Phase = "lobby" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
@@ -22,7 +23,7 @@ type Snapshot = {
   mode: Mode | null; blackCat: number | null; turnsFinished: number[]; day: number; deckCount: number;
   winner: {team: "town" | "witches"; title: string; reason: string} | null;
   finalSides: {id: number; team: "town" | "witches"}[] | null;
-  players: Player[]; log: PublicEvent[];
+  players: Player[]; log: PublicEvent[]; tryalsPerPlayer?: number | null;
   tryalTarget: number | null; deadlineMs: number | null;
   outcome: {kind: "saved" | "eliminated" | "quiet"; target: number | null; text: string} | null;
   you: {seat: number; host: boolean; role: string | null; hand: Card[]; tryals: string[];
@@ -56,6 +57,34 @@ function Art({id, className = ""}: {id: string; className?: string}) {
   return <svg className={className} viewBox="0 0 96 80" aria-hidden="true" focusable="false">
     <use href={`/woodland.svg#${id}`} />
   </svg>;
+}
+function PlayerProfile({player, hasCat, onClose}: {player: Player; hasCat: boolean; onClose: () => void}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const actor = characterPreviews[portraitFor(player)];
+  const revealed = player.tryals.filter(face => face !== null).length;
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return <dialog ref={ref} className="profile-inspector" aria-labelledby="profile-heading"
+    onClose={onClose} onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}>
+    <section className="profile-body">
+      <button className="profile-close" aria-label="Close player profile" onClick={() => ref.current?.close()}>Close</button>
+      <div className="profile-header"><Art id={portraitFor(player)} />
+        <div><h2 id="profile-heading">{player.name}</h2>
+          {actor && <p>{actor.name} · {actor.job}</p>}</div></div>
+      {actor && <section className="profile-power">
+        <small>Public ability · Design preview</small>
+        <h3>{actor.ability}</h3><p><b>{actor.timing}</b> · {actor.description}</p>
+        <small>Ability not active in this playtest.</small></section>}
+      <section><h3>Tryals · {revealed} revealed / {player.tryals.length - revealed} hidden</h3>
+        <ol className="profile-slots" aria-label="Public Tryal cards">
+          {player.tryals.map((face, i) => <li key={i} data-face={face ? "revealed" : "hidden"}>
+            <span aria-hidden="true">{face ? "✧" : "◇"}</span>{face ?? "Face down"}
+          </li>)}</ol></section>
+      <section><h3>Cards on the table</h3>
+        <p>{[...(hasCat ? ["Black Cat"] : []), ...player.tableCards.filter(c => c.kind !== "black_cat").map(c => c.name)]
+          .join(" · ") || "None"}</p></section>
+      <p>{player.count} {player.count === 1 ? "card" : "cards"} in hand · faces private</p>
+    </section>
+  </dialog>;
 }
 const illustratedCards = new Set(["evidence", "accusation", "witness", "alibi", "piety", "asylum", "curse", "scapegoat", "black_cat"]);
 function CardArt({kind, className}: {kind: string; className: string}) {
@@ -203,6 +232,7 @@ function App() {
   const [preset, setPreset] = useState("guard_save");
   const [pickedCard, setPickedCard] = useState<string | null>(null);
   const [grippedCard, setGrippedCard] = useState<string | null>(null);
+  const [profileSeat, setProfileSeat] = useState<number | null>(null);
   const [inspectedCard, setInspectedCard] = useState<string | null>(null);
   const [pickedSeat, setPickedSeat] = useState<number | null>(null);
   const [pickedSource, setPickedSource] = useState<number | null>(null);
@@ -233,7 +263,7 @@ function App() {
   function leave() {
     writeSession(storageKey, null);
     setSeat(null); setTable(null); setOnline(false);
-    resetPreview(); setInspectedCard(null); setCopied(false); setShownInvite(null);
+    resetPreview(); setInspectedCard(null); setProfileSeat(null); setCopied(false); setShownInvite(null);
   }
   function rememberInvite(key: string) {
     writeSession(inviteStorageKey, key);
@@ -494,6 +524,7 @@ function App() {
   const isNight = table.phase === "night";
   const seconds = Math.max(0, Math.ceil(((table.deadlineMs || now) - now) / 1000));
   const privateSeconds = n?.privateDeadlineMs ? Math.max(0, Math.ceil((n.privateDeadlineMs - now) / 1000)) : seconds;
+  const profilePlayer = table.players.find(p => p.id === profileSeat);
   const seatsVisible = Array.from({length: 4}, (_, i) => table.players[i]);
   const canTarget = (p: Player) => p.alive && (
     (!!card && table.you.canPlay && (scapegoat && source
@@ -641,7 +672,10 @@ function App() {
               data-position={(i - table.you.seat + 4) % 4}
               data-drop-seat={table.phase === "day" ? p.id : undefined}
               className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""} ${gripped && legalDrop(gripped,p.id) ? "drop-ready" : ""}`}>
-              <span className="seat-anchor"><Art id={portraitFor(p)} className="seat-portrait" /></span><strong>{p.name}{i === table.you.seat ? " (you)" : ""}</strong>
+              {table.phase === "lobby" ? <span className="seat-anchor"><Art id={portraitFor(p)} className="seat-portrait" /></span>
+                : <button className="seat-anchor profile-trigger" aria-label={`View profile: ${p.name}`}
+                    aria-haspopup="dialog" onClick={() => setProfileSeat(p.id)}><Art id={portraitFor(p)} className="seat-portrait" /></button>}
+              <strong>{p.name}{i === table.you.seat ? " (you)" : ""}</strong>
               {cardPass && conspiracyTarget?.id === p.id && <span className="left-neighbor">Your left neighbor</span>}
               {table.blackCat === p.id && <span className="black-cat"><Art id="cat" /> Black Cat</span>}
               {p.alive && table.active === i && <span className="turn-seat-tag">{table.phase === "tryal" ? "Resolving Tryal" : "Active turn"}</span>}
@@ -679,6 +713,9 @@ function App() {
               <label>Playtest mode<select value={mode} onChange={e => setMode(e.target.value as Mode)}>
                 <option value="match">Four-player small-deck match</option><option value="opening">Four-player opening</option><option value="scripted">Scripted training round</option>
               </select></label>
+              {mode !== "scripted" && table.tryalsPerPlayer != null && <p role="status">
+                {table.players.length} players · {table.tryalsPerPlayer} starting Tryals each · set automatically
+              </p>}
               {mode === "scripted" && <label><input type="checkbox" checked={fill} onChange={e => setFill(e.target.checked)}/> Fill empty seats with demo players</label>}
               {mode === "scripted" && fill && <label>Scripted Guard outcome<select value={preset} onChange={e => setPreset(e.target.value)}>
                 <option value="guard_save">Guard saves the target</option><option value="unprotected">Attack goes unprotected</option>
@@ -800,6 +837,7 @@ function App() {
       </div>
       <PublicLog key={table.code} entries={table.log} players={table.players} seatName={me?.name} onLeave={leave} />
     </div>
+    {table.phase !== "lobby" && profilePlayer && <PlayerProfile key={table.code} player={profilePlayer} hasCat={table.blackCat === profilePlayer.id} onClose={() => setProfileSeat(null)} />}
     {inspecting && <CardInspector key={inspecting.id} card={inspecting} ready={blocked === null} blocked={blocked}
       count={inspecting.targets.length} onClose={() => setInspectedCard(null)} onChoose={() => beginCardChoice(inspecting)} />}
   </>,`at-${clearingLight}${table.phase === "lobby" ? " in-lobby" : ""}`);

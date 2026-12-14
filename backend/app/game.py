@@ -1,9 +1,9 @@
 """Server-owned rules for the small-deck match and training modes."""
 from dataclasses import dataclass, field
-import json
-from pathlib import Path
 from secrets import SystemRandom
 from typing import Literal, NotRequired, TypedDict
+
+from .tryal_deal import deal_tryals, setup_for
 
 Phase = Literal["lobby", "dawn", "day", "tryal", "conspiracy_reveal", "conspiracy_pass",
                 "night", "confession", "morning", "complete", "match_over"]
@@ -30,9 +30,6 @@ BLUE = frozenset({"black_cat", "piety", "asylum"})
 RED = frozenset({"accusation", "evidence", "witness"})
 TWO_SEAT_REMOVALS = BLUE | {"scapegoat"}
 RNG = SystemRandom()
-TRYAL_DATA = Path(__file__).resolve().parents[2] / "game_data" / "tryals.json"
-FOUR_PLAYER_DEAL = next(row for row in json.loads(TRYAL_DATA.read_text(encoding="utf-8"))["distribution"]
-                        if row["players"] == 4)
 Preset = Literal["guard_save", "unprotected"]
 ROLE_NAMES = ("Villager", "Villager", "Guard", "Witch")
 SEAT_NAMES = ("Moss", "Fern", "Rowan", "Bramble")
@@ -148,13 +145,7 @@ class Table:
     def start_opening(self, deadline_ms: int, mode: Mode = "opening") -> None:
         if len(self.seats) != 4:
             raise RuleError("The four-player opening requires four human players. Use the training round for fewer.")
-        deal = FOUR_PLAYER_DEAL
-        tryals = (
-            ["Not a Witch"] * deal["not_a_witch"]
-            + ["Witch"] * deal["witch"]
-            + ["Constable"] * deal["constable"]
-        )
-        RNG.shuffle(tryals)
+        tryal_hands = deal_tryals(len(self.seats))
         # A transparent, limited playtest deck, not the full published deck.
         counts = (8, 5, 3, 2) if mode == "match" else (16, 10, 8, 4)
         cards = [kind for kind, count in zip(("accusation","evidence","alibi","witness"),counts)
@@ -163,9 +154,8 @@ class Table:
             cards.extend(("piety", "asylum", "curse", "scapegoat"))
         self.deck = [(f"deal-{i + 1}", kind) for i, kind in enumerate(cards)]
         RNG.shuffle(self.deck)
-        width = deal["tryals_per_player"]
-        for i, seat in enumerate(self.seats):
-            seat.tryals = tryals[i * width:(i + 1) * width]
+        for seat, tryals in zip(self.seats, tryal_hands, strict=True):
+            seat.tryals = tryals
             seat.witch_aligned = "Witch" in seat.tryals
             seat.hand = [self.deck.pop() for _ in range(3)]
         if mode == "match":
@@ -811,6 +801,8 @@ class Table:
             "finalSides": [{"id": i, "team": "witches" if p.witch_aligned else "town"}
                            for i, p in enumerate(self.seats)] if self.phase == "match_over" else None,
             "players": seats, "log": self.log[-15:],
+            "tryalsPerPlayer": (setup_for(len(self.seats)).tryals_per_player
+                                if len(self.seats) >= 4 and self.mode != "scripted" else None),
             "tryalTarget": self.trial_target, "deadlineMs": self.deadline_ms, "outcome": self.outcome,
             "you": {
                 "seat": seat_id, "host": seat_id == 0,
