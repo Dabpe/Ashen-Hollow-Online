@@ -210,3 +210,29 @@
 .round-table .cast-portrait[data-animal="squirrel"]{background-position:50% 100%}
 .round-table .cast-portrait[data-animal="badger"]{background-position:100% 100%}
 .round-table .cast-portrait[data-animal="frog"]{background:url('/art/sunleaf-reed.webp') 50% 24%/152% no-repeat}
+
+/* The profile reads public snapshots only, never the viewer's private hand or role. */
+.round-table .profile-trigger {margin:0 auto;padding:2px 5px;min-width:44px;border:0;border-radius:50%;
+  background:transparent;box-shadow:none;color:inherit;cursor:pointer}
+.round-table .profile-trigger:hover,.round-table .profile-trigger:focus-visible{outline:2px solid #ffe398;outline-offset:1px}
+.round-table .profile-inspector{padding:0;max-height:calc(100dvh - 28px);width:min(370px,calc(100vw - 24px));
+  border:1px solid #88bcc8;border-radius:14px;background:#17374b;color:#eff9f8;margin:auto 16px auto auto;
+  box-shadow:0 8px 35px #0b213ad9;overflow:auto}
+.round-table .profile-inspector::backdrop{background:#0a273b55}
+.round-table .profile-body{position:relative;display:grid;gap:12px;padding:15px}
+.round-table .profile-body h2,.round-table .profile-body h3,.round-table .profile-body p{margin:0}
+.round-table .profile-body h2{font-size:1.27rem;color:#ffedb5}
+.round-table .profile-body h3{font-size:.9rem;color:#ffedb5;margin-bottom:4px}
+.round-table .profile-body p,.round-table .profile-body small{font-size:.77rem;color:#d5eaf0}
+.round-table .profile-header{display:flex;align-items:center;gap:10px;padding-right:60px}
+.round-table .profile-header>span,.round-table .profile-header>svg{width:42px;height:42px;flex:0 0 42px;margin:0}
+.round-table .profile-body .profile-close{position:absolute;right:12px;top:12px;min-height:32px;padding:3px 8px}
+.round-table .profile-power{padding:8px;border:1px solid #749caa;border-radius:8px;background:#214b5b}
+.round-table .profile-power small{font-size:.68rem;color:#b9e5da}
+.round-table .profile-power h3{margin-top:4px}
+.round-table .profile-body .profile-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;padding:0;margin:4px 0 0}
+.round-table .profile-slots li{display:grid;place-content:center;justify-items:center;min-height:51px;padding:3px;
+  border:1px solid #a899c7;border-radius:6px;background:#493d63;color:#f8e8ff;text-align:center;font-size:.64rem}
+.round-table .profile-slots li[data-face="revealed"]{background:#eaf6d9;border-color:#badcaa;color:#24524c}
+@media(max-width:760px){.round-table .profile-inspector{width:min(100%,470px);max-width:100%;max-height:72dvh;
+  margin:auto auto 0;border-radius:14px 14px 0 0}.round-table .profile-trigger .seat-portrait{margin:0}}
