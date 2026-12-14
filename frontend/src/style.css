@@ -39,7 +39,7 @@ button:disabled{cursor:default;opacity:.7}
 .connection,.timer{border:1px solid #80667e;padding:7px 8px;border-radius:999px;font-size:.7rem;white-space:nowrap}
 .live{background:#24433f;border-color:#718e80}.timer{font-weight:800;color:var(--gold)}
 .game-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,290px);gap:16px;align-items:start}
-.game-main{display:grid;gap:15px;min-width:0}
+.game-main{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;min-width:0}
 .table,.hand,.log{padding:clamp(12px,3vw,23px)}
 .table{background:radial-gradient(ellipse at 51% 40%,#415149,transparent 80%),#30283a}
 .tabletitle{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:15px}
@@ -125,4 +125,41 @@ button:disabled{cursor:default;opacity:.7}
   .turn-guide{align-items:flex-start;flex-direction:column}
   .turn-links a{display:grid;place-items:center;min-height:38px;padding:0 .5rem;border:1px solid #826a81;border-radius:.55rem}
   .connection-help{flex-wrap:wrap}
+}
+
+/* The hand stays compact; only the selected card opens to reading size. */
+.card-tone-red{--card-ink:#763e4a;--card-glow:#d59a96}
+.card-tone-green{--card-ink:#386353;--card-glow:#a9c4a7}
+.card-tone-blue{--card-ink:#385972;--card-glow:#a5c3cc}
+.hand-hint{font-size:.8rem;margin:0 0 .45rem}
+.hand-cards{padding:5px 4px 7px;gap:10px}
+.hand-cards .card{background:linear-gradient(155deg,#fff0cf,#eacfa9);border:1px solid #bd9e79;border-top:4px solid var(--card-ink);border-radius:11px;min-width:96px;min-height:98px;text-align:center;flex:0 0 108px;scroll-snap-align:start}
+.hand-cards .card strong{font:700 1rem/1.12 Georgia,serif;color:#372633}
+.hand-cards .card small{color:#523b45;font-weight:700}
+.hand-cards .card-art{margin:0 auto .3rem;width:43px;height:36px}
+.hand-cards .card.is-playable{box-shadow:0 0 0 2px #a8d29a}
+.hand-cards .card.is-playable small{color:#24573c}
+.hand-cards .card[data-chosen="true"]{box-shadow:0 0 0 2px var(--gold)}
+.card-inspector{width:min(100% - 2rem,390px);max-width:none;max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain;padding:0;background:#302437;border:1px solid #b6916e;border-radius:22px;color:var(--cream);box-shadow:0 18px 85px #100c14bb}
+.card-inspector::backdrop{background:#17121edb}
+.card-inspector-inner{display:grid;gap:.75rem;padding:clamp(12px,4vw,20px)}
+.inspect-top{display:flex;justify-content:space-between;align-items:center;gap:.55rem}
+.inspect-top .overline{margin:0;font-size:.65rem}
+.inspect-top button{flex-shrink:0}
+.inspect-face{padding:clamp(13px,3vw,20px);border-radius:16px;border:2px solid var(--card-ink);background:linear-gradient(155deg,#fff2d5,#e9c79a);color:#311f30;text-align:center;box-shadow:0 3px 9px #1d12265e}
+.inspect-kind{color:var(--card-ink);text-transform:uppercase;letter-spacing:.1em;font-size:.68rem;font-weight:850}
+.inspect-art-field{background:radial-gradient(ellipse,var(--card-glow),transparent 73%);margin:.15rem auto .4rem}
+.inspect-art{width:clamp(78px,23vw,118px);height:auto;max-height:23dvh;vertical-align:middle}
+.inspect-face h2{font-size:clamp(1.65rem,6vw,2.2rem);overflow-wrap:anywhere}
+.inspect-face #card-inspector-effect{color:#392837;margin-top:.42rem;font-size:1rem;font-weight:650}
+#card-inspector-target,#card-inspector-state{font-size:.84rem;line-height:1.38}
+#card-inspector-state.inspect-ready{color:#c3e8b6}
+.inspect-choose{width:100%;min-height:46px}
+@media(max-width:580px){
+  .hand-cards{flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:4px}
+  .card-inspector{width:min(100% - 1rem,390px);max-height:calc(100dvh - 1rem);margin:auto auto max(.5rem,env(safe-area-inset-bottom));border-radius:22px 22px 14px 14px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .card-inspector[open] .inspect-face{animation:inspect-rise .16s ease-out both}
+  @keyframes inspect-rise{from{opacity:.75;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 }
