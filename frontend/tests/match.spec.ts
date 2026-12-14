@@ -84,7 +84,7 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
         await expect(fern.getByRole("heading",{name:/Only you/})).toHaveText(keptRole);
         await expect(owner).toHaveText(first === 1 ? "You’re taking the turn" : `${names[first]} is taking the turn`);
       }
-      for(let j=0;j<6;j++){
+      for(let j=0;j<10;j++){
         const p=pages[(first+j)%4];
         await expect(p.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
         await p.getByRole("button",{name:"Draw 2 and end",exact:true}).click();

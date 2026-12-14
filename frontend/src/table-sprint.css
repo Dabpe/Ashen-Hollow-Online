@@ -236,3 +236,8 @@
 .round-table .profile-slots li[data-face="revealed"]{background:#eaf6d9;border-color:#badcaa;color:#24524c}
 @media(max-width:760px){.round-table .profile-inspector{width:min(100%,470px);max-width:100%;max-height:72dvh;
   margin:auto auto 0;border-radius:14px 14px 0 0}.round-table .profile-trigger .seat-portrait{margin:0}}
+.round-table .relic-illustration[data-art="stocks"],.lifted-card .relic-illustration[data-art="stocks"],
+.round-table .public-card-flight .relic-illustration[data-art="stocks"]{
+  background-image:url('/art/ashen-stocks.webp');background-size:cover;background-position:center;
+}
+.round-table .table-card.stocks-count {background:#254e43;border-color:#85b496;color:#e7f4d0}
