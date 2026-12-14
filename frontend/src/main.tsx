@@ -9,12 +9,17 @@ type AccessStatus = {required: boolean; allowed: boolean; inviteBase: string | n
 type Card = { id: string; kind: string; name: string; effect: number; detail: string; targets: number[] };
 type TableCard = {id: string; kind: string; name: string; color: "red" | "blue"; points?: number};
 type Player = { id: number; name: string; bot: boolean; alive: boolean; count: number; accusations: number; tryals: (string | null)[]; tableCards: TableCard[] };
+type PublicEvent = {
+  id: number; text: string; day: number;
+  kind: "table" | "turn" | "card" | "draw" | "reveal" | "cat" | "night" | "dawn";
+  actor?: number; target?: number; source?: number;
+};
 type Snapshot = {
   code: string; phase: Phase; revision: number; active: number | null;
   mode: Mode | null; blackCat: number | null; turnsFinished: number[]; day: number; deckCount: number;
   winner: {team: "town" | "witches"; title: string; reason: string} | null;
   finalSides: {id: number; team: "town" | "witches"}[] | null;
-  players: Player[]; log: {id: number; text: string}[];
+  players: Player[]; log: PublicEvent[];
   tryalTarget: number | null; deadlineMs: number | null;
   outcome: {kind: "saved" | "eliminated" | "quiet"; target: number | null; text: string} | null;
   you: {seat: number; host: boolean; role: string | null; hand: Card[]; tryals: string[];
@@ -91,6 +96,42 @@ function CardInspector({card, ready, blocked, count, onClose, onChoose}: {
       </button>
     </div>
   </dialog>;
+}
+
+const eventLabels: Record<PublicEvent["kind"], string> = {
+  table:"Table", turn:"Turn change", card:"Card played", draw:"Draw", reveal:"Tryal revealed",
+  cat:"Black Cat", night:"Night", dawn:"Dawn",
+};
+function targetedMove(entry: PublicEvent) {
+  return (entry.kind === "card" || entry.kind === "reveal") && entry.actor !== undefined && entry.target !== undefined;
+}
+function PublicLog({entries, players, seatName, onLeave}: {
+  entries: PublicEvent[]; players: Player[]; seatName?: string; onLeave: () => void;
+}) {
+  const [onlyTargets, setOnlyTargets] = useState(false);
+  const nameFor = (id?: number) => players.find(p => p.id === id)?.name;
+  const rows = [...entries].reverse().filter(entry => !onlyTargets || targetedMove(entry));
+  return <aside className="panel log move-feed" id="public-log" aria-label="Public action log">
+    <h2>Action log</h2>
+    <p className="feed-description">Confirmed moves only · newest first</p>
+    <div className="feed-filters" role="group" aria-label="Action log filter">
+      <button type="button" aria-pressed={!onlyTargets} onClick={() => setOnlyTargets(false)}>All events</button>
+      <button type="button" aria-pressed={onlyTargets} onClick={() => setOnlyTargets(true)}>Targeted moves</button>
+    </div>
+    {rows.length ? <ol aria-label="Confirmed public events" aria-live="polite" aria-relevant="additions">{rows.map(e => {
+      const actor = nameFor(e.actor), target = nameFor(e.target), source = nameFor(e.source);
+      return <li key={e.id} className={`feed-entry feed-${e.kind}`}>
+        <div className="feed-meta"><span>{eventLabels[e.kind] || "Table"}</span><small>Day {e.day || 1}</small></div>
+        {targetedMove(e) && actor && target && <div className="feed-route">
+          <span><small>By</small> <b>{actor}</b></span>
+          {source && <span><small>From</small> <b>{source}</b></span>}
+          <span><small>To</small> <b>{target}</b></span>
+        </div>}
+        <p>{e.text}</p>
+      </li>;
+    })}</ol> : <p className="feed-empty" aria-live="polite">{onlyTargets ? "No targeted moves in the recent log yet." : "No public moves yet."}</p>}
+    <div className="seat-note"><small>Your seat: {seatName}</small><button className="quiet" onClick={onLeave}>Forget this seat</button></div>
+  </aside>;
 }
 
 const friendlyPhase: Record<Phase, string> = {lobby: "The lobby", dawn: "First Dawn", day: "Day 1", tryal: "Tryal", conspiracy_reveal: "Conspiracy · 1 of 2", conspiracy_pass: "Conspiracy · Tryal exchange", night: "Night", confession: "Before the bell", morning: "Morning", complete: "Playtest complete", match_over: "Match over"};
@@ -456,6 +497,16 @@ function App() {
     if (!card.effect) return `Preview: place ${card.name} with ${selected.name}.`;
     return `Preview: ${card.name} → ${selected.name} (${selected.accusations} → ${Math.max(0,selected.accusations+card.effect)})`;
   }
+  const publicBeat = [...table.log].reverse().find(e => e.day === table.day && e.kind !== "turn" && e.kind !== "table") ?? table.log.at(-1);
+  const dawnReport = (table.phase === "morning" || (table.mode === "scripted" && table.phase === "complete")) && table.outcome;
+  const dawnSeat = dawnReport && dawnReport.kind !== "quiet" ? table.players.find(p => p.id === dawnReport.target) : undefined;
+  const publicStatus = active ? table.phase === "tryal" ? `${active.name} is resolving the Tryal`
+    : active.id === table.you.seat ? "You’re taking the turn" : `${active.name} is taking the turn`
+    : isDawn ? "Waiting for the Black Cat reveal" : catReveal ? "Black Cat reveal" : cardPass ? "Tryals are changing hands"
+    : isNight ? "Night choices are private" : table.phase === "confession" ? "Choices are private until the bell"
+    : table.phase === "morning" ? "The Dawn report is in" : "The table is at rest";
+  const turnHint = table.you.canPlay ? table.you.canEnd ? "Play another card or end your turn." : "Inspect a card or draw to end your turn."
+    : table.you.canReveal ? "Choose one face-down Tryal." : null;
   const heading = table.phase === "lobby" ? "Gather your friends" :
     isDawn ? "The lanterns are low" :
     catReveal ? "The Black Cat calls for a Tryal" :
@@ -477,28 +528,45 @@ function App() {
       <p>Reconnecting to your seat. Keep this tab open; the table may still be playing.</p>
       <button onClick={()=>retryConnection(n=>n+1)}>Try reconnecting</button>
     </section>}
-    {table.phase !== "lobby" && <nav className="turn-guide" aria-label="Quick actions">
-      <div>
-        <strong>{table.you.canPlay ? "Your move" : table.you.canReveal || table.you.conspiracy || table.you.night || table.you.dawn || table.you.confession
-          ? "Check your options" : "At the table"}</strong>
-        <p>{table.you.canPlay ? (table.you.canEnd ? "Play another card, or end your turn." : "Draw or pick a card to preview.")
-          : table.log.length ? `Latest public move: ${table.log[table.log.length-1].text}` : "Watch the shared table."}</p>
+    {table.phase !== "lobby" && <section className="turn-guide" aria-label="Table at a glance">
+      <div className="turn-readout">
+        {active && <Art id={portraits[active.id]} className="turn-portrait" />}
+        <div>
+          <span className="turn-caption">{active ? "Turn in progress" : "Table status"}</span>
+          <strong data-testid="turn-owner" aria-live="polite">{publicStatus}</strong>
+          {turnHint && <p>{turnHint}</p>}
+        </div>
       </div>
-      <div className="turn-links">
+      <nav className="turn-links" aria-label="Quick actions">
         {me?.alive && table.you.hand.length > 0 && <a href="#private-hand">Your hand</a>}
         <a href="#public-table">Table</a><a href="#public-log">Action log</a>
-      </div>
-    </nav>}
+      </nav>
+      {publicBeat && <p className="latest-move">{`Latest public event: ${publicBeat.text}`}</p>}
+    </section>}
     <div className="game-grid">
       <div className="game-main">
         <section className="table panel" id="public-table" aria-label="Public table">
           <div className="tabletitle"><h2>Public table</h2><span>{table.mode === "match" ? `${table.deckCount} in deck` : table.mode === "opening" && table.blackCat !== null ? `${table.turnsFinished.length} turns finished` : `${table.players.length}/4 seats`}</span></div>
+          {dawnReport && <div className={`dawn-report dawn-${dawnReport.kind}`} role="status" aria-label="Dawn report">
+            <div className="dawn-report-head">
+              {dawnSeat && <Art id={portraits[dawnSeat.id]} className="dawn-portrait" />}
+              <div><p className="overline">Dawn report</p>
+                <h3>{dawnReport.kind === "quiet" ? "Quiet night" :
+                  `${dawnSeat?.name ?? "Player"} ${dawnReport.kind === "saved" ? "survived" : "was eliminated"}`}</h3>
+              </div>
+            </div>
+            <p>{dawnReport.text}</p>
+            {table.phase === "morning" && (table.you.host ? <button className="gold" disabled={pending || !online}
+              onClick={() => void run({type:"continue"})}>Continue to Day {table.mode === "match" ? table.day+1 : 2}</button> : <p>Waiting for the host to continue.</p>)}
+            {table.phase === "complete" && <p>Back to daylight. This demo stops here, before a full match or final victory.</p>}
+          </div>}
           <div className="seats">
             {seatsVisible.map((p, i) => p ? <div key={i} data-testid={`seat-${i}`} className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""}`}>
               <Art id={portraits[i]} className="seat-portrait" /><strong>{p.name}{i === table.you.seat ? " (you)" : ""}</strong>
               {cardPass && conspiracyTarget?.id === p.id && <span className="left-neighbor">Your left neighbor</span>}
               {table.blackCat === p.id && <span className="black-cat"><Art id="cat" /> Black Cat</span>}
-              <small>{!p.alive ? "Eliminated" : p.bot ? "Demo seat" : table.active === i ? "Taking a turn" : table.turnsFinished.includes(i) ? "Turn finished" : "Seated"}</small>
+              {p.alive && table.active === i && <span className="turn-seat-tag">{table.phase === "tryal" ? "Resolving Tryal" : "Active turn"}</span>}
+              <small>{!p.alive ? "Eliminated" : p.bot ? "Demo seat" : table.active === i ? "In play" : table.turnsFinished.includes(i) ? "Turn finished" : "Seated"}</small>
               {table.phase !== "lobby" && <><small>{p.count} cards · {p.accusations} accusations</small><div className="tryal-backs">{p.tryals.map((face,j) => <span key={j} title={face || "Face-down Tryal"}>{face || "▧"}</span>)}</div></>}
               {p.tableCards.some(c => c.kind !== "black_cat") && <ul className="table-cards" aria-label={`Cards on ${p.name}’s table`}>
                 {p.tableCards.filter(c => c.kind !== "black_cat").map(c =>
@@ -599,12 +667,6 @@ function App() {
             <span className="overline">Day one is done</span>
             <p>Every remaining player took one turn. The opening playtest stops here, before a full game.</p>
           </div>}
-          {(table.phase === "morning" || (table.mode === "scripted" && table.phase === "complete")) && <div className="moment result" role="status">
-            <span className="overline">{table.outcome?.kind === "saved" ? "Saved" : table.outcome?.kind === "eliminated" ? "Eliminated" : "Quiet night"}</span>
-            <p>{table.outcome?.text}</p>
-            {table.phase === "morning" && (table.you.host ? <button className="gold" disabled={pending || !online} onClick={() => void run({type:"continue"})}>Continue to Day {table.mode === "match" ? table.day+1 : 2}</button> : <p>Waiting for the host to continue.</p>)}
-            {table.phase === "complete" && <p>Back to daylight. This demo stops here, before a full match or final victory.</p>}
-          </div>}
         </section>
         {table.phase !== "lobby" && <section className="hand panel" id="private-hand" aria-label="Your private cards">
           <h2>Only you <span>{table.you.role || "Spectating"}</span></h2>
@@ -643,11 +705,7 @@ function App() {
           </> : <p>You can watch the public table. Your private hand and actions are closed.</p>}
         </section>}
       </div>
-      <aside className="panel log" id="public-log" aria-label="Public action log">
-        <h2>Action log</h2>
-        <ol aria-live="polite">{[...table.log].reverse().map(e => <li key={e.id}>{e.text}</li>)}</ol>
-        <div className="seat-note"><small>Your seat: {me?.name}</small><button className="quiet" onClick={leave}>Forget this seat</button></div>
-      </aside>
+      <PublicLog key={table.code} entries={table.log} players={table.players} seatName={me?.name} onLeave={leave} />
     </div>
     {inspecting && <CardInspector key={inspecting.id} card={inspecting} ready={blocked === null} blocked={blocked}
       count={inspecting.targets.length} onClose={() => setInspectedCard(null)} onChoose={() => beginCardChoice(inspecting)} />}

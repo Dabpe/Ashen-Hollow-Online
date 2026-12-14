@@ -163,3 +163,46 @@ button:disabled{cursor:default;opacity:.7}
   .card-inspector[open] .inspect-face{animation:inspect-rise .16s ease-out both}
   @keyframes inspect-rise{from{opacity:.75;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 }
+
+/* Sprint 9: active seat, confirmed moves, and the public Dawn result. */
+.turn-guide{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.6rem .95rem}
+.turn-readout{display:flex;align-items:center;gap:.65rem;min-width:0}
+.turn-portrait{flex:0 0 42px;width:42px;height:36px;border-radius:10px;background:#ffdb9338}
+.turn-caption{display:block;color:#edd0ac;font-size:.66rem;text-transform:uppercase;letter-spacing:.1em;font-weight:750}
+.turn-readout strong{display:block;color:#ffe0a6;line-height:1.2;font-size:1rem;overflow-wrap:anywhere}
+.turn-guide .latest-move{grid-column:1/-1;border-top:1px solid #6a5467;margin:0;padding:.5rem 0 0;line-height:1.4}
+.turn-seat-tag{justify-self:center;margin:.05rem 0;padding:2px 6px;border-radius:6px;background:#563708;color:#fff3d4;font-size:.65rem;font-weight:850;line-height:1.3}
+.feed-description,.feed-empty{font-size:.8rem;margin:.35rem 0 .65rem}
+.feed-filters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.feed-filters button{background:#231d2a;border:1px solid #886e86;font-size:.72rem;padding:.4rem}
+.feed-filters button[aria-pressed=true]{background:#f2c97b;border-color:#f2c97b;color:#302334;outline:none}
+.feed-filters button:focus-visible{outline:2px solid #fce39d;outline-offset:2px}
+.move-feed ol{max-height:420px}
+.move-feed li{display:grid;gap:.32rem;padding:.52rem .55rem;border-radius:0 9px 9px 0}
+.feed-meta{display:flex;justify-content:space-between;align-items:baseline;gap:.3rem;color:#ffe0a5}
+.feed-meta span{font-size:.67rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.feed-meta small{color:var(--muted);font-size:.68rem;white-space:nowrap}
+.feed-route{display:flex;flex-wrap:wrap;gap:.25rem;font-size:.7rem}
+.feed-route span{display:block;border-radius:5px;padding:.13rem .32rem;background:#251d2b;border:1px solid #80697c;min-width:0}
+.feed-route small{color:#ecd2a9;font-size:.65rem}
+.feed-entry p{font-size:.82rem;line-height:1.37;color:#faecd8}
+.move-feed .feed-card{border-left-color:#d3949a}
+.move-feed .feed-reveal{border-left-color:#c4a2dd}
+.move-feed .feed-dawn{border-left-color:#91c89f}
+.dawn-report{margin:0 0 13px;padding:clamp(11px,3vw,17px);border:1px solid #b89264;border-radius:13px;background:#332a35}
+.dawn-saved{border-color:#93c1a0;background:#263633}
+.dawn-eliminated{border-color:#d0939b;background:#3c2834}
+.dawn-report-head{display:flex;align-items:center;gap:.55rem;margin-bottom:.45rem}
+.dawn-report-head .overline{margin:0;color:#ffda98}
+.dawn-report h3{font:700 clamp(1.1rem,4vw,1.5rem)/1.18 Georgia,serif;margin:.1rem 0 0;overflow-wrap:anywhere}
+.dawn-report p{font-size:.87rem}
+.dawn-report p+p,.dawn-report button{margin-top:.5rem}
+.dawn-portrait{flex:0 0 44px;width:44px;height:38px}
+@media(max-width:760px){
+  .turn-guide{grid-template-columns:minmax(0,1fr)}
+  .turn-readout{order:0}
+  .turn-guide .latest-move{order:1}
+  .turn-links{order:2}
+  .turn-links a{min-height:42px}
+  .move-feed ol{max-height:370px}
+}

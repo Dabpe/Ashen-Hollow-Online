@@ -21,6 +21,12 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await page.getByRole("button", {name:"Start prototype"}).click();
       await expect(page.getByRole("heading", {name:"Your turn"})).toBeVisible();
       await expect(phone.getByRole("heading", {name:"Moss’s turn"})).toBeVisible();
+      await expect(phone.getByTestId("turn-owner")).toHaveText("Moss is taking the turn");
+      await expect(page.getByTestId("turn-owner")).toHaveText("You’re taking the turn");
+      await expect(phone.getByTestId("seat-0").getByText("Active turn",{exact:true})).toBeVisible();
+      await expect(phone.getByTestId("seat-1").getByText("Active turn",{exact:true})).toHaveCount(0);
+      await actionLog.getByRole("button",{name:"Targeted moves"}).tap();
+      await expect(actionLog.getByText("No targeted moves in the recent log yet.")).toBeVisible();
       const actions: string[] = [];
       page.on("request", req => { if (req.url().endsWith("/actions")) actions.push(req.url()); });
       phone.on("request", req => { if (req.url().endsWith("/actions")) actions.push(req.url()); });
@@ -54,11 +60,23 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await page.getByRole("button", {name:"Select Fern"}).click();
       expect(actions).toHaveLength(0);
       await expect(phone.getByText(/Preview:/)).toHaveCount(0);
+      await expect(actionLog.getByText("No targeted moves in the recent log yet.")).toBeVisible();
       await page.getByRole("button", {name:"Confirm play"}).click();
       await expect(actionLog.getByText(/Moss played Evidence on Fern: 4 → 7/)).toBeVisible();
+      const firstMove=actionLog.getByRole("listitem").first();
+      await expect(firstMove).toContainText("Card played");
+      await expect(firstMove).toContainText("By Moss");
+      await expect(firstMove).toContainText("To Fern");
+      await expect(phone.getByText(/Latest public event: Moss played Evidence on Fern/)).toBeVisible();
+      await expect(phone.getByTestId("turn-owner")).toHaveText("Moss is resolving the Tryal");
+      await expect(phone.getByTestId("seat-0").getByText("Resolving Tryal",{exact:true})).toBeVisible();
       await page.getByRole("button",{name:"Tryal 1",exact:true}).click();
       await page.getByRole("button",{name:"Reveal selected Tryal"}).click();
       await expect(actionLog.getByText(/Moss revealed Fern/)).toBeVisible();
+      await expect(firstMove).toContainText("Tryal revealed");
+      await expect(actionLog.getByRole("listitem")).toHaveCount(2);
+      await actionLog.getByRole("button",{name:"All events"}).tap();
+      await expect(actionLog.getByText("Fern took a seat.",{exact:true})).toBeVisible();
       await phone.reload();
       await expect(phone.getByText("Your seat: Fern")).toBeVisible();
       await expect(actionLog.getByText(/Moss revealed Fern/)).toBeVisible();
@@ -73,7 +91,24 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       }
       await page.getByRole("button",{name:"End turn",exact:true}).click();
       await expect(phone.getByText("Waiting for morning. Keep watching the table.")).toBeVisible();
-      await expect(phone.getByText(outcome === "guard_save" ? /Fern survived/ : /Fern was eliminated/).first()).toBeVisible();
+      await expect(phone.getByTestId("turn-owner")).toHaveText("Night choices are private");
+      const report = (viewer: typeof page)=>viewer.getByRole("status",{name:"Dawn report"});
+      await expect(report(phone)).toHaveCount(0);
+      const verdict = outcome === "guard_save" ? "Fern survived" : "Fern was eliminated";
+      await expect(report(phone).getByRole("heading",{name:verdict,exact:true})).toBeVisible();
+      await expect(report(page).getByRole("heading",{name:verdict,exact:true})).toBeVisible();
+      await expect(report(phone)).not.toContainText(/Rowan|Bramble/);
+      if(process.env.ASHEN_CAPTURE === "1" && outcome === "guard_save")
+        await phone.screenshot({path:testInfo.outputPath("sprint9-phone-dawn.png"),fullPage:true});
+      const stream = frames.map(raw=>JSON.parse(raw));
+      for (const frame of stream.filter(frame=>frame.phase==="night")) {
+        expect(frame.outcome).toBeNull();
+        expect(frame.log.find((e: {kind: string})=>e.kind==="dawn")).toBeUndefined();
+      }
+      const resolved = stream.find(frame=>frame.phase==="morning");
+      expect(resolved.log.at(-1)).toMatchObject({kind:"dawn",day:1});
+      expect(resolved.log.at(-1)).not.toHaveProperty("actor");
+      expect(resolved.log.at(-1)).not.toHaveProperty("target");
       if (outcome === "unprotected") await expect(phone.getByText("Your private hand and actions are closed.",{exact:false})).toBeVisible();
       await page.getByRole("button",{name:"Continue to Day 2"}).click();
       await expect(phone.getByRole("heading",{name:"Prototype round complete"})).toBeVisible();
