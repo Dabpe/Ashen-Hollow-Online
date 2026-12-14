@@ -1,0 +1,17 @@
+ASHEN HOLLOW ONLINE | SPRINT 10: FIRST REAL TABLE
+
+1. On Windows, extract the whole ZIP. Put the PC and phone on the same trusted home Wi-Fi.
+2. Double-click Start Wi-Fi Playtest.cmd. The PC needs Python 3.12+; first run may download free dependencies. Players only need a browser. No Cloudflare, account, or card.
+3. After the console says Uvicorn running, open the printed WI-FI PLAYTEST ADDRESS on the PC. Enter your name, choose Host a table, and Copy invite link. If copy is unavailable, select and copy the displayed link.
+4. Open that link on the phone, type a different name, and Join table. Check that both screens show the same room code. Keep the PC launcher window open throughout the test.
+
+QUICK TWO-DEVICE CHECK
+Choose Scripted training round and leave Fill empty seats with demo players checked. On the phone: tap a card, read its full details, then close it. Confirm the action log changes only when the active player confirms a move. At Dawn both devices should show the same outcome. Training is a short demo, not the full game.
+
+FULL MATCH
+Use the default Four-player small-deck match with four separate seats. If only one phone and PC are available, open two additional fresh tabs on the PC (open the invite in them; don't duplicate an existing seat tab). Run from the first Black Cat placement to the final verdict. During someone else's turn, briefly switch off the phone's Wi-Fi and reconnect on the same tab. It should restore the same seat, hand and newest public move. Don't share screenshots of private roles or cards.
+
+IF THE PHONE CAN'T JOIN
+Check that it isn't on cellular or guest Wi-Fi. If Windows asks, allow the game on Private networks only; don't disable the firewall. This kit does not create an Internet link. Never use a public network or forward a router port. Press Ctrl+C to stop; stopping the host clears its rooms.
+
+Exact source revision: see BUILD.txt.

@@ -33,3 +33,10 @@ To host, open the site’s origin and enter the playtest key. Create a table and
 - **Finish:** Reach either victory. Before adding more cards, collect the first confusing step, any missed public action, and any failure to resume a seat.
 
 The automated suite covers separate browser sessions and an emulated phone, including a private HTTPS join and a match result. It does not replace this physical-device, different-network run.
+
+## Sprint 10: the home Wi-Fi kit
+- On the build computer, run `npm --prefix frontend ci`, then `python scripts/package_wifi.py <new-path>.zip` from a clean checkout. The ZIP contains the production Python app and the built frontend, not the test server or development tools. `BUILD.txt` records the exact source revision.
+- Extract on the Windows host and follow `START HERE.txt`. The host needs Python 3.12 or newer and Internet access for its first dependency install; players do not install anything. Keep the host awake on trusted Wi-Fi. Use this kit for same-network testing only.
+- The no-card home test needs four separate seats for the full match. With only one PC and one phone, open the invite in two new PC tabs for the spare seats. Use the scripted round only for a quick two-device demonstration. It cannot replace the full-match run.
+- Before the art pass, record the device/browser, room step, and first confusing or broken interaction. The pass bar is: all four join from the invite, phone card text fits and can be dismissed, active seat is obvious, only confirmed moves are public, a temporary phone outage preserves seat/hand/role, both screens agree at Dawn, and all seats see the same verdict. Never post private roles or cards in a bug report.
+- To validate the extracted production kit without the test server, start the launcher on a trusted test network and set `ASHEN_WIFI_TEST_URL` to its printed address on the test runner. Run `npm --prefix frontend run test:e2e -- match.spec.ts`. This exercises the actual built frontend and server included in the ZIP. These browser runs do not count as a physical iPhone/Android test.
