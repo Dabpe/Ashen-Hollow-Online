@@ -3,19 +3,34 @@ import {test, expect, devices} from "@playwright/test";
 for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy"] as const) {
   const save = scenario === "guard-save";
   test(`small-deck match: ${scenario}`, async ({browser,baseURL},info) => {
-    test.setTimeout(75000);
+    const extractedKit=Boolean(process.env.ASHEN_WIFI_TEST_URL);
+    test.setTimeout(extractedKit ? 135000 : 75000);
+    const phaseWait = extractedKit ? 27000 : 11000;
     const names=["Moss","Fern","Rowan","Bramble"];
-    const contexts=await Promise.all(names.map((_,i)=>browser.newContext(i===1?{...devices["Pixel 7"],baseURL}:{baseURL})));
+    const checkHomeKit = scenario === "town-victory";
+    const phone = devices[checkHomeKit ? "iPhone 13" : "Pixel 7"];
+    const contexts=await Promise.all(names.map((_,i)=>browser.newContext(i===1?{...phone,baseURL}:{baseURL})));
     const pages=await Promise.all(contexts.map(c=>c.newPage()));
     try {
       const host=pages[0];
+      if (checkHomeKit)
+        await contexts[0].addInitScript(() => Object.defineProperty(navigator, "clipboard", {value: undefined}));
       await host.goto("/");
       await host.getByLabel("Display name").fill(names[0]);
       await host.getByRole("button",{name:"Host a table",exact:true}).click();
       const room=await host.locator(".room-label b").innerText();
+      let joinUrl = `/?room=${room}`;
+      if (checkHomeKit) {
+        await host.getByRole("button",{name:"Copy invite link",exact:true}).click();
+        joinUrl = await host.getByLabel("Shareable room link").inputValue();
+        const invite = new URL(joinUrl);
+        expect(invite.origin).toBe(new URL(host.url()).origin);
+        expect(invite.searchParams.get("room")).toBe(room);
+      }
       for(let i=1;i<4;i++){
         const p=pages[i];
-        await p.goto(`/?room=${room}`);
+        await p.goto(joinUrl);
+        if (checkHomeKit) await expect(p.getByLabel("Room code")).toHaveValue(room);
         await p.getByLabel("Display name").fill(names[i]);
         await p.getByRole("button",{name:"Join table",exact:true}).click();
         await expect(p.getByText(`Your seat: ${names[i]}`,{exact:true})).toBeVisible();
@@ -40,7 +55,35 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       const choice=pages[witch].getByRole("button",{name:`Place by ${names[first]}`,exact:true});
       await choice.click();
       await pages[witch].getByRole("button",{name:"Lock Black Cat placement",exact:true}).click();
-      await expect(pages[first].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:11000});
+      await expect(pages[first].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:phaseWait});
+      if (checkHomeKit) {
+        const fern = pages[1];
+        const hand = fern.getByRole("region",{name:"Your private cards"});
+        const inspector = fern.getByRole("dialog");
+        const owner = fern.getByTestId("turn-owner");
+        await expect(owner).toHaveText(first === 1 ? "You’re taking the turn" : `${names[first]} is taking the turn`);
+        const keptHand = await hand.innerText();
+        const keptRole = await fern.getByRole("heading",{name:/Only you/}).innerText();
+        const layout = await fern.evaluate(() => ({page:document.documentElement.scrollWidth, viewport:innerWidth}));
+        expect(layout.page).toBeLessThanOrEqual(layout.viewport);
+        await hand.getByRole("button",{name:/^Inspect /}).first().tap();
+        await expect(inspector).toBeVisible();
+        await inspector.getByRole("button",{name:"Close card",exact:true}).tap();
+        await expect(inspector).toHaveCount(0);
+
+        await contexts[1].setOffline(true);
+        await expect(fern.getByText(/Reconnecting to your seat/)).toBeVisible();
+        await contexts[1].setOffline(false);
+        const retry = fern.getByRole("button",{name:"Try reconnecting",exact:true});
+        if (await retry.isVisible()) await retry.click();
+        await expect(fern.getByText("Connected",{exact:true})).toBeVisible();
+        await fern.reload();
+        await expect(fern.getByText("Your seat: Fern",{exact:true})).toBeVisible();
+        await expect(fern.getByText("Connected",{exact:true})).toBeVisible();
+        await expect(hand).toHaveText(keptHand,{useInnerText:true});
+        await expect(fern.getByRole("heading",{name:/Only you/})).toHaveText(keptRole);
+        await expect(owner).toHaveText(first === 1 ? "You’re taking the turn" : `${names[first]} is taking the turn`);
+      }
       for(let j=0;j<6;j++){
         const p=pages[(first+j)%4];
         await expect(p.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
@@ -84,7 +127,7 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
           }));
           await expect(pages[observer].locator(".conspiracy-receipt")).toHaveCount(0);
           await Promise.all(pages.map(viewer => expect(viewer.getByText(
-            "The Tryals have changed hands. Check your own cards in private.",{exact:true})).toBeVisible({timeout:10000})));
+            "The Tryals have changed hands. Check your own cards in private.",{exact:true})).toBeVisible({timeout:phaseWait})));
           if (checkTransfer) {
             const receivedWitch = (witch+3)%4, receivedGuard = (guard+3)%4;
             await expect(pages[receivedWitch].locator(".conspiracy-receipt")).toContainText("You received Witch.");
@@ -120,17 +163,17 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       await pages[witch].reload();
       await expect(pages[witch].getByText("Choice locked. Wait for morning.",{exact:false})).toBeVisible();
       const protectedSeat=save?target:names.findIndex((_,i)=>i!==target&&i!==guard);
-      await expect(pages[guard].getByRole("button",{name:"Lock protection",exact:true})).toBeVisible({timeout:9500});
+      await expect(pages[guard].getByRole("button",{name:"Lock protection",exact:true})).toBeVisible({timeout:phaseWait});
       await pages[guard].getByRole("button",{name:`Protect ${names[protectedSeat]}`,exact:true}).click();
       await pages[guard].getByRole("button",{name:"Lock protection",exact:true}).click();
-      await expect(pages[observer].getByRole("heading",{name:"Confess or stay silent?",exact:true})).toBeVisible({timeout:9500});
+      await expect(pages[observer].getByRole("heading",{name:"Confess or stay silent?",exact:true})).toBeVisible({timeout:phaseWait});
       if(scenario==="town-victory"){
         const witchView=pages[witch];
         await witchView.getByRole("button",{name:/^Tryal \d+: Witch$/}).click();
         await witchView.getByRole("button",{name:"Confess with selected Tryal",exact:true}).click();
         await expect(pages[target].getByText(new RegExp(`${names[witch]} confessed`))).toHaveCount(0);
         for(const p of pages){
-          await expect(p.getByRole("heading",{name:"The town wins",exact:true})).toBeVisible({timeout:9000});
+          await expect(p.getByRole("heading",{name:"The town wins",exact:true})).toBeVisible({timeout:phaseWait});
           await expect(p.getByRole("status").getByText("Every Witch Tryal was revealed.",{exact:true})).toBeVisible();
           await expect(p.getByRole("button",{name:/Continue to Day/})).toHaveCount(0);
         }
@@ -144,8 +187,8 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       await pages[target].getByRole("button",{name:"Stay silent",exact:true}).click();
       const expected=save?`${names[target]} survived: Guard protection stopped the attack.`:
                           `${names[target]} was eliminated. Their remaining Tryals are revealed.`;
-      await expect(host.getByRole("heading",{name:"The bell rings",exact:true})).toBeVisible({timeout:9000});
-      for(const p of pages) await expect(p.getByRole("status").getByText(expected,{exact:true})).toBeVisible();
+      await expect(host.getByRole("heading",{name:"The bell rings",exact:true})).toBeVisible({timeout:phaseWait});
+      for(const p of pages) await expect(p.getByRole("status",{name:"Dawn report"}).getByText(expected,{exact:true})).toBeVisible();
       if(process.env.ASHEN_CAPTURE==="1"&&save)
         await pages[1].screenshot({path:info.outputPath("morning-result.png"),fullPage:false});
       await host.getByRole("button",{name:"Continue to Day 2",exact:true}).click();

@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const cmd = process.env.ASHEN_PYTHON ?? "python";
 const cwd = fileURLToPath(new URL("..", import.meta.url));
+const kitURL = process.env.ASHEN_WIFI_TEST_URL;
 const clocks = { ASHEN_NIGHT_MS: "2200", ASHEN_DAWN_MS: "6500", ASHEN_MATCH_SLOT_MS: "5700",
   ASHEN_CONFESSION_MS: "5200", ASHEN_CONSPIRACY_MS: "6500" };
 export default defineConfig({
@@ -10,10 +11,10 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   use: {
-    baseURL: "http://127.0.0.1:8011",
+    baseURL: kitURL ?? "http://127.0.0.1:8011",
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
   },
-  webServer: [{
+  webServer: kitURL ? undefined : [{
     command: `${cmd} -m uvicorn backend.tests.browser_server:app --host 127.0.0.1 --port 8011`,
     cwd,
     env: {...clocks, ASHEN_MODE: "lan", ASHEN_LAN_ORIGIN: "http://127.0.0.1:8011"},
