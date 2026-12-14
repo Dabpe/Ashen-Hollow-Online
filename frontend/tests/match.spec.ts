@@ -31,7 +31,7 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       expect(witch).toBeGreaterThanOrEqual(0);
       expect(guard).toBeGreaterThanOrEqual(0);
       const checkTransfer = scenario === "conspiracy";
-      const first = checkTransfer ? target : (target+1)%4;
+      const first = checkTransfer ? target : observer;
       const rows = await Promise.all(pages.map(async p =>
         (await p.locator(".tryals-own").innerText()).replace("Your Tryals: ", "").split(" · ")));
       const safeCatSlot = rows[first].indexOf("Not a Witch");
@@ -138,7 +138,7 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
           await host.screenshot({path:info.outputPath("town-victory.png"),fullPage:false});
         return;
       }
-      await pages[observer].getByRole("button",{name:"Tryal 1: Not a Witch",exact:true}).click();
+      await pages[observer].getByRole("button",{name:/^Tryal [1-5]: Not a Witch$/}).first().click();
       await pages[observer].getByRole("button",{name:"Confess with selected Tryal",exact:true}).click();
       await expect(pages[target].getByText(new RegExp(`${names[observer]} confessed`))).toHaveCount(0);
       await pages[target].getByRole("button",{name:"Stay silent",exact:true}).click();
