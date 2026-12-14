@@ -10,6 +10,10 @@ Phase = Literal["lobby", "dawn", "day", "tryal", "conspiracy_reveal", "conspirac
 Mode = Literal["opening", "scripted", "match"]
 NIGHT_CARD = ("special-night", "night")
 CONSPIRACY_CARD = ("special-conspiracy", "conspiracy")
+BLACK_CAT_CARD = ("special-black-cat", "black_cat")
+BLUE = frozenset({"black_cat", "piety", "asylum"})
+RED = frozenset({"accusation", "evidence", "witness"})
+TWO_SEAT_REMOVALS = BLUE | {"scapegoat"}
 RNG = SystemRandom()
 TRYAL_DATA = Path(__file__).resolve().parents[2] / "game_data" / "tryals.json"
 FOUR_PLAYER_DEAL = next(row for row in json.loads(TRYAL_DATA.read_text(encoding="utf-8"))["distribution"]
@@ -22,6 +26,11 @@ CARDS = {
     "accusation": ("Accusation", 1, "Add 1 accusation."),
     "alibi": ("Alibi", -3, "Remove up to 3 accusations."),
     "witness": ("Witness", 7, "Add 7 accusations."),
+    "piety": ("Piety", 0, "Blocks red cards played directly on this player."),
+    "asylum": ("Asylum", 0, "Protects this player from a Night attack."),
+    "curse": ("Curse", 0, "Discard one face-up Blue card from another seat."),
+    "scapegoat": ("Scapegoat", 0, "Move all table cards from one other seat to another."),
+    "black_cat": ("Black Cat", 0, "Conspiracy reveals a Tryal of the current holder."),
 }
 
 
@@ -40,6 +49,7 @@ class Seat:
     tryals: list[str] = field(default_factory=list)
     revealed: set[int] = field(default_factory=set)
     red_cards: list[tuple[str, str, int]] = field(default_factory=list)
+    blue_cards: list[tuple[str, str]] = field(default_factory=list)
     witch_aligned: bool = False
 
 
@@ -63,6 +73,7 @@ class Table:
     turns_finished: set[int] = field(default_factory=set)
     deck: list[tuple[str, str]] = field(default_factory=list)
     discard: list[tuple[str, str]] = field(default_factory=list)
+    set_aside: list[tuple[str, str]] = field(default_factory=list)
     private_revisions: dict[int, int] = field(default_factory=dict)
     day_number: int = 1
     pending_draws: int = 0
@@ -122,6 +133,8 @@ class Table:
         counts = (8, 5, 3, 2) if mode == "match" else (16, 10, 8, 4)
         cards = [kind for kind, count in zip(("accusation","evidence","alibi","witness"),counts)
                  for _ in range(count)]
+        if mode == "match":
+            cards.extend(("piety", "asylum", "curse", "scapegoat"))
         self.deck = [(f"deal-{i + 1}", kind) for i, kind in enumerate(cards)]
         RNG.shuffle(self.deck)
         width = deal["tryals_per_player"]
@@ -208,12 +221,120 @@ class Table:
                 return
         raise RuleError("No players remain.")
 
+    def living_count(self) -> int:
+        return sum(p.alive for p in self.seats)
+
+    def is_set_aside(self, kind: str) -> bool:
+        return self.living_count() <= 2 and kind in TWO_SEAT_REMOVALS
+
+    def draw_available(self) -> bool:
+        return any(not self.is_set_aside(kind) for _, kind in self.deck + self.discard)
+
     def refill(self) -> None:
-        if not self.deck and self.discard:
-            cards = self.discard[:]
-            self.discard.clear()
+        if self.deck or not self.discard:
+            return
+        cards = []
+        for card in self.discard:
+            if self.is_set_aside(card[1]):
+                self.set_aside.append(card)
+            else:
+                cards.append(card)
+        self.discard.clear()
+        if cards:
             RNG.shuffle(cards)
             self.deck = [NIGHT_CARD, *cards]
+
+    def public_blues(self, seat_id: int) -> list[tuple[str, str]]:
+        cards = self.seats[seat_id].blue_cards
+        return [*cards, BLACK_CAT_CARD] if self.black_cat == seat_id else cards
+
+    def has_blue(self, seat_id: int, kind: str) -> bool:
+        return any(card_kind == kind for _, card_kind in self.public_blues(seat_id))
+
+    def card_targets(self, actor: int, kind: str) -> list[int]:
+        """Target seats for a simple play or possible source seats for Scapegoat."""
+        if self.mode == "match" and self.is_set_aside(kind):
+            return []
+        other = [i for i, seat in enumerate(self.seats) if i != actor and seat.alive]
+        if kind == "curse":
+            return [i for i in other if self.public_blues(i)]
+        if kind == "scapegoat":
+            return [i for i in other if self.public_blues(i) or self.seats[i].red_cards] if len(other) > 1 else []
+        if kind in RED:
+            return [i for i in other if not self.has_blue(i, "piety")]
+        return other
+
+    def check_accusation_threshold(self, seat_id: int) -> None:
+        if self.seats[seat_id].accusations >= 7:
+            self.phase, self.trial_target = "tryal", seat_id
+
+    def remove_blue(self, holder: int, card: tuple[str, str]) -> None:
+        if card == BLACK_CAT_CARD:
+            self.black_cat = None
+        else:
+            self.seats[holder].blue_cards.remove(card)
+        self.discard.append(card)
+
+    def move_table(self, source: int, destination: int) -> None:
+        old, new = self.seats[source], self.seats[destination]
+        new.blue_cards.extend(old.blue_cards)
+        old.blue_cards.clear()
+        if self.black_cat == source:
+            self.black_cat = destination
+        new.red_cards.extend(old.red_cards)
+        new.accusations += old.accusations
+        old.red_cards.clear()
+        old.accusations = 0
+        # No red card is being played directly. Piety does not block this move.
+        self.check_accusation_threshold(destination)
+
+    def play_card(self, actor: int, action) -> None:
+        player = self.seats[actor]
+        card = next((card for card in player.hand if card[0] == action.card_id), None)
+        if card is None:
+            raise RuleError("That card is not in your hand.")
+        _, kind = card
+        name, change, _ = CARDS[kind]
+        target_id = action.target
+        targets = self.card_targets(actor, kind)
+        if target_id is None or target_id == actor or not self.seats[target_id].alive:
+            raise RuleError("Choose another living seat.")
+        if kind == "scapegoat":
+            source = action.source
+            if source not in targets or source == target_id:
+                raise RuleError("Choose two different living seats other than your own, with cards at the source.")
+            assert source is not None
+            moving = [name for _, name, _ in self.seats[source].red_cards]
+            moving += [kind for _, kind in self.public_blues(source)]
+            self.move_table(source, target_id)
+            self.discard.append(card)
+            names = ", ".join(CARDS[k][0] for k in moving)
+            self.event(f"{player.name} played Scapegoat: moved {names} from {self.seats[source].name} to {self.seats[target_id].name}.")
+        elif target_id not in targets:
+            if kind in RED:
+                raise RuleError("Piety blocks direct red cards on that seat.")
+            raise RuleError("No eligible card or seat for this move.")
+        elif kind == "curse":
+            removed = next((c for c in self.public_blues(target_id) if c[0] == action.table_card_id), None)
+            if removed is None:
+                raise RuleError("Choose a Blue card currently at that seat.")
+            self.remove_blue(target_id, removed)
+            self.discard.append(card)
+            self.event(f"{player.name} played Curse: discarded {CARDS[removed[1]][0]} from {self.seats[target_id].name}.")
+        elif kind in BLUE:
+            if kind == "black_cat":
+                self.black_cat = target_id
+            else:
+                self.seats[target_id].blue_cards.append(card)
+            self.event(f"{player.name} placed {name} with {self.seats[target_id].name}.")
+        else:
+            target = self.seats[target_id]
+            before = target.accusations
+            self.update_pressure(target, card, change)
+            self.check_accusation_threshold(target_id)
+            self.event(f"{player.name} played {name} on {target.name}: {before} → {target.accusations} accusations.")
+        player.hand.remove(card)
+        self.played = True
 
     def clear_red(self, target: Seat) -> None:
         if self.mode == "match":
@@ -248,14 +369,23 @@ class Table:
         seat.alive = False
         if self.mode == "match":
             self.discard.extend(seat.hand)
+            for card in list(self.public_blues(seat_id)):
+                self.remove_blue(seat_id, card)
             self.clear_red(seat)
         seat.hand.clear()
         seat.revealed = set(range(len(seat.tryals)))
         if self.black_cat == seat_id:
             self.black_cat = None
-        elif self.mode == "match" and self.black_cat is not None and sum(p.alive for p in self.seats) <= 2:
-            self.black_cat = None
-            self.event("Only two players remain. The Black Cat leaves the table.")
+        if self.mode == "match" and self.living_count() == 2:
+            for player in self.seats:
+                self.set_aside.extend(player.blue_cards)
+                player.blue_cards.clear()
+                self.set_aside.extend(c for c in player.hand if c[1] in TWO_SEAT_REMOVALS)
+                player.hand = [c for c in player.hand if c[1] not in TWO_SEAT_REMOVALS]
+            if self.black_cat is not None:
+                self.set_aside.append(BLACK_CAT_CARD)
+                self.black_cat = None
+            self.event("Only two players remain. Blue cards in play are set aside.")
 
     def check_winner(self) -> bool:
         if self.mode != "match":
@@ -339,7 +469,7 @@ class Table:
 
     def take_match_draw(self, seat_id: int, now_ms: int, slot_ms: int, conspiracy_ms: int) -> None:
         self.refill()
-        if not self.deck:
+        if not self.draw_available():
             raise RuleError("No cards to draw. Play a card if you can.")
         self.interrupted_seat, self.pending_draws = seat_id, 2
         self.continue_match_draw(now_ms, slot_ms, conspiracy_ms)
@@ -352,6 +482,10 @@ class Table:
         resumed = self.pending_draws == 1
         while player.alive and self.pending_draws and self.deck:
             card = self.deck.pop()
+            if self.is_set_aside(card[1]):
+                self.set_aside.append(card)
+                self.event("A card unavailable with two players left was set aside; draw again.")
+                continue
             self.pending_draws -= 1
             if card == NIGHT_CARD:
                 self.attack, self.protection, self.outcome = None, None, None
@@ -421,6 +555,8 @@ class Table:
                 kind, text = "saved", f"{victim.name} survived: Guard protection stopped the attack."
             elif self.attack in safe:
                 kind, text = "saved", f"{victim.name} survived the attack after confessing."
+            elif self.has_blue(self.attack, "asylum"):
+                kind, text = "saved", f"{victim.name} survived: Asylum stopped the attack."
             else:
                 self.eliminate(self.attack)
                 kind, text = "eliminated", f"{victim.name} was eliminated. Their remaining Tryals are revealed."
@@ -490,20 +626,7 @@ class Table:
             self.dawn_pick = action.target
             public = False
         elif action.type == "play" and self.phase == "day" and seat_id == self.active:
-            if action.target is None or action.target == seat_id or not self.seats[action.target].alive:
-                raise RuleError("Choose another living seat.")
-            card = next((c for c in who.hand if c[0] == action.card_id), None)
-            if card is None:
-                raise RuleError("That card is not in your hand.")
-            target = self.seats[action.target]
-            name, change, _ = CARDS[card[1]]
-            before = target.accusations
-            who.hand.remove(card)
-            self.played = True
-            self.update_pressure(target, card, change)
-            if target.accusations >= 7:
-                self.phase, self.trial_target = "tryal", action.target
-            self.event(f"{who.name} played {name} on {target.name}: {before} → {target.accusations} accusations.")
+            self.play_card(seat_id, action)
         elif action.type == "reveal" and self.phase == "tryal" and seat_id == self.active:
             assert self.trial_target is not None
             target = self.seats[self.trial_target]
@@ -541,7 +664,7 @@ class Table:
                 else:
                     self.begin_night(now_ms + night_ms)
         elif action.type == "pass" and self.phase == "day" and self.mode == "match" and seat_id == self.active:
-            if who.hand or self.deck or self.discard:
+            if self.draw_available() or any(self.card_targets(seat_id, kind) for _, kind in who.hand):
                 raise RuleError("A play or a draw is still available.")
             self.event(f"{who.name} passed because no cards were available.")
             self.finish_day_turn()
@@ -636,9 +759,15 @@ class Table:
         elif self.phase == "conspiracy_pass" and own.alive and (neighbor := self.left_neighbor(seat_id)) is not None:
             conspiracy = {"target": neighbor, "slots": self.hidden_slots(neighbor),
                           "selected": self.conspiracy_picks.get(seat_id)}
+        available_targets = {kind: self.card_targets(seat_id, kind) for _, kind in own.hand} if active == seat_id and self.phase == "day" else {}
+        draw_available = self.draw_available() if self.mode == "match" else True
         seats = [
             {"id": i, "name": s.name, "bot": s.bot, "alive": s.alive,
              "count": len(s.hand), "accusations": s.accusations,
+             "tableCards": ([{"id": cid, "kind": kind, "name": CARDS[kind][0], "color": "blue"}
+                             for cid, kind in self.public_blues(i)]
+                            + [{"id": cid, "kind": kind, "name": CARDS[kind][0], "color": "red", "points": points}
+                               for cid, kind, points in s.red_cards]) if self.mode == "match" else [],
              "tryals": [face if j in s.revealed else None for j, face in enumerate(s.tryals)]}
             for i, s in enumerate(self.seats)
         ]
@@ -654,12 +783,13 @@ class Table:
                 "seat": seat_id, "host": seat_id == 0,
                 "role": self.role_for(seat_id) if self.phase != "lobby" and own.alive else None,
                 "tryals": own.tryals[:] if own.alive else [],
-                "hand": [{"id": cid, "name": CARDS[k][0], "effect": CARDS[k][1], "detail": CARDS[k][2]}
+                "hand": [{"id": cid, "kind": k, "name": CARDS[k][0], "effect": CARDS[k][1],
+                          "detail": CARDS[k][2], "targets": available_targets.get(k, [])}
                          for cid, k in own.hand],
                 "canDraw": self.phase == "day" and seat_id == active and not self.played
-                           and (self.mode != "match" or bool(self.deck or self.discard)),
+                           and draw_available,
                 "canPass": self.phase == "day" and seat_id == active and self.mode == "match"
-                           and not self.played and not (own.hand or self.deck or self.discard),
+                           and not self.played and not draw_available and not any(available_targets.values()),
                 "canEnd": self.phase == "day" and seat_id == active and self.played,
                 "canPlay": self.phase == "day" and seat_id == active and own.alive,
                 "canReveal": self.phase == "tryal" and seat_id == active,

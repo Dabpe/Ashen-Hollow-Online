@@ -8,7 +8,7 @@ A browser-based multiplayer social deduction card game project focused on allowi
 - PostgreSQL later, for persistence
 
 ## Status
-**Small-Deck Match v0.4.** Four humans can play from First Dawn through Conspiracy and repeated Day and Night cycles to an explicit winner. The shorter opening and scripted training modes are still available.
+**Small-Deck Match v0.5.** Four humans can play from First Dawn through table-card plays, Conspiracy, and repeated Day and Night cycles to an explicit winner. The shorter opening and scripted training modes are still available.
 
 ## Run the prototype
 
@@ -25,13 +25,14 @@ Open **http://127.0.0.1:8000**. To play from a phone on the same network, open `
 
 ### Four-player small-deck match
 1. Host and fill all four seats, then choose **Four-player small-deck match** and **Start first Dawn**. The Witch places the Black Cat privately; the revealed holder starts.
-2. On your turn, draw twice or play at least one card. The small deck contains Accusation, Evidence, Witness, Alibi, Conspiracy, and Night. Night is at the bottom; the two special cards each count as a draw.
-3. **Conspiracy:** If the Black Cat is in play, the drawer chooses one of its holder’s face-down Tryals to reveal. Then each living player picks one face-down Tryal from the next living seat on their left. The server resolves the exchange together at the bell. Check **Only you** for the card you received. If you receive a Witch Tryal, you stay a Witch even if it moves again. Guard power follows the still-hidden Constable Tryal. If someone misses a Conspiracy choice, the server picks a legal card for them.
-4. **Night:** In separate timed windows, the Witch side chooses a target and the current Guard may protect another living player. Other seats see only the shared Night countdown. All living seats then get a private **Confess or stay silent** choice before the public result.
-5. After the Night result, the host chooses **Continue**. The server finishes any remaining draw for the interrupted player if they survived and cards are available, then proceeds to the next living seat clockwise. Conspiracy also returns to the interrupted draw without advancing the day.
-6. The Town wins when the last Witch Tryal is revealed. The Witches win when only Witch-aligned players remain. Review the public reason and final allegiances without revealing unplayed hands.
+2. On your turn, draw twice or play at least one card. The prototype deck also contains Piety, Asylum, Curse, and Scapegoat. Night is at the bottom; each Black card counts as one of the two draws.
+3. **Table cards:** Piety blocks direct Red cards, and Asylum stops Night attacks. Play Curse to choose one Blue card from another player and discard it. Use Scapegoat to move all face-up Playing cards from one other player to another. It can move the Black Cat and can transfer existing accusations past Piety. Choose and preview each move before confirming. The public table shows what is currently in effect.
+4. **Conspiracy:** If the Black Cat is in play, the drawer chooses one of its holder’s face-down Tryals to reveal. Then each living player picks one face-down Tryal from the next living seat on their left. The server resolves the exchange together at the bell. Check **Only you** for the card you received. If you receive a Witch Tryal, you stay a Witch even if it moves again. Guard power follows the still-hidden Constable Tryal. If someone misses a Conspiracy choice, the server picks a legal card for them.
+5. **Night:** In separate timed windows, the Witch side chooses a target and the current Guard may protect another living player. Other seats see only the shared Night countdown. All living seats then get a private **Confess or stay silent** choice before the public result.
+6. After the Night result, the host chooses **Continue**. The server finishes any remaining draw for the interrupted player if they survived and cards are available, then proceeds to the next living seat clockwise. Conspiracy also returns to the interrupted draw without advancing the day.
+7. The Town wins when the last Witch Tryal is revealed. The Witches win when only Witch-aligned players remain. Review the public reason and final allegiances without revealing unplayed hands.
 
-This is a limited ruleset. It starts with one Witch Tryal and one Constable Tryal. It does not yet support Asylum, broader character abilities, the full printed deck, or same-room rematches. Alibi removes oldest accusation points first in this playtest. The server has no persistent rooms or automatic daytime timeout outside the timed special-card choices. If the Witch side or Guard misses a Night choice, that side makes no move. Refreshing the same tab can reclaim its existing seat while the server is running.
+This is a limited ruleset. It starts with one Witch Tryal and one Constable Tryal. It does not yet support broader character abilities, the full printed deck, or same-room rematches. The limited deck adds one copy of each new tactical card; these are prototype counts. Alibi removes oldest accusation points first in this playtest. The server has no persistent rooms or automatic daytime timeout outside the timed special-card choices. If the Witch side or Guard misses a Night choice, that side makes no move. Refreshing the same tab can reclaim its existing seat while the server is running.
 
 ### Four-player opening
 1. Host a table. Fill the other three seats from separate tabs, browsers, or devices. Each tab has its own seat.
@@ -57,7 +58,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser suite verifies a four-seat Dawn, a private Cat placement, clockwise turns, the private left-neighbor Conspiracy exchange, and the small-deck circuit through secret Night choices, confession, and Day 2 with both a save and an elimination. It also regression-tests the earlier training round. It uses independent desktop and Pixel-sized browser sessions and checks seat refresh and private views. Deployment, physical phones, and multi-worker persistence are not part of this check.
+The browser suite verifies a four-seat Dawn, a private Cat placement, clockwise turns, the private left-neighbor Conspiracy exchange, the Black Cat’s movement and removal, and the small-deck circuit through secret Night choices, confession, and Day 2 with both a save and an elimination. It also regression-tests the earlier training round. It uses independent desktop and Pixel-sized browser sessions and checks seat refresh and private views. One test-only starting deal drives a repeatable tactical-card scenario; the production entry point always shuffles. Deployment, physical phones, and multi-worker persistence are not part of this check.
 
 For development: run FastAPI on port 8000 and `npm --prefix frontend run dev` in another terminal. Expect unmerged changes on a review branch.
 

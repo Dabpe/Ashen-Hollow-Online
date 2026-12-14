@@ -1,0 +1,27 @@
+"""Local browser test entry point; production always uses backend.app.main:app."""
+from backend.app.game import CONSPIRACY_CARD, NIGHT_CARD, Table
+from backend.app.main import app
+
+TABLE_CARD_NAMES = ("Alder", "Fern", "Rowan", "Bramble")
+start_opening = Table.start_opening
+
+
+def start_with_browser_fixture(self, deadline_ms, mode="opening"):
+    start_opening(self, deadline_ms, mode)
+    if mode != "match" or tuple(seat.name for seat in self.seats) != TABLE_CARD_NAMES:
+        return
+    for i, (seat, kinds) in enumerate(zip(self.seats, (
+        ("curse", "alibi", "evidence"),
+        ("asylum", "piety", "accusation"),
+        ("scapegoat", "accusation", "witness"),
+        ("evidence", "accusation", "alibi"),
+    ))):
+        seat.tryals = ["Not a Witch"] * 5
+        seat.witch_aligned = i == 2
+        seat.hand = [(f"test-{i}-{n}", kind) for n, kind in enumerate(kinds)]
+    self.seats[2].tryals[0] = "Witch"
+    self.seats[3].tryals[0] = "Constable"
+    self.deck = [NIGHT_CARD, ("test-draw", "evidence"), CONSPIRACY_CARD]
+
+
+Table.start_opening = start_with_browser_fixture

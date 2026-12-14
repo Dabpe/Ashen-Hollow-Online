@@ -1,0 +1,114 @@
+import {expect, test, devices, type Page} from "@playwright/test";
+
+const button = (page: Page, name: string | RegExp) => page.getByRole("button",{name,exact:true});
+const title = (page: Page, name: string) => page.getByRole("heading",{name,exact:true});
+
+async function play(page: Page, card: RegExp, target: string) {
+  await button(page,card).click();
+  await button(page,`Select ${target}`).click();
+  await button(page,"Confirm play").click();
+}
+async function handoff(page: Page, card: string) {
+  await button(page,card).click();
+}
+
+test("four-seat table cards: protections, move Cat, remove Cat, Night and second Conspiracy", async ({browser,baseURL}) => {
+  test.setTimeout(80000);
+  const names = ["Alder", "Fern", "Rowan", "Bramble"];
+  const contexts = await Promise.all(names.map((_,i)=>browser.newContext(i===2 ? {...devices["Pixel 7"],baseURL}:{baseURL})));
+  try {
+    const pages = await Promise.all(contexts.map(c=>c.newPage()));
+    const [alder,fern,rowan,bramble] = pages;
+    await alder.goto("/");
+    await alder.getByLabel("Display name").fill(names[0]);
+    await button(alder,"Host a table").click();
+    const room = await alder.locator(".room-label b").innerText();
+    for (let i=1;i<4;i++){
+      await pages[i].goto(`/?room=${room}`);
+      await pages[i].getByLabel("Display name").fill(names[i]);
+      await button(pages[i],"Join table").click();
+      await expect(pages[i].getByText(`Your seat: ${names[i]}`,{exact:true})).toBeVisible();
+    }
+    const publicSeat = (page: Page, i: number) => page.getByTestId(`seat-${i}`);
+    await handoff(alder,"Start first Dawn");
+    await button(rowan,"Place by Fern").click();
+    await button(rowan,"Lock Black Cat placement").click();
+    await expect(title(fern,"Your turn")).toBeVisible({timeout:9000});
+
+    await play(fern,/^Asylum /,"Alder");
+    await play(fern,/^Piety /,"Alder");
+    await expect(publicSeat(bramble,0).getByText("Asylum",{exact:true})).toBeVisible();
+    await expect(publicSeat(bramble,0).getByText("Piety",{exact:true})).toBeVisible();
+    await handoff(fern,"End turn");
+
+    await expect(title(rowan,"Your turn")).toBeVisible();
+    await button(rowan,/^Accusation /).click();
+    await expect(button(rowan,"Select Alder")).toHaveCount(0);
+    await expect(button(rowan,"Select Fern")).toBeVisible();
+    await button(rowan,"Cancel preview").click();
+    await button(rowan,/^Scapegoat /).click();
+    await expect(button(rowan,"Move from Rowan")).toHaveCount(0);
+    await button(rowan,"Move from Fern").click();
+    await expect(button(rowan,"Move to Fern")).toHaveCount(0);
+    await expect(button(rowan,"Move to Rowan")).toHaveCount(0);
+    await button(rowan,"Move to Bramble").click();
+    await expect(rowan.getByText("Preview: move Black Cat from Fern to Bramble.",{exact:true})).toBeVisible();
+    await expect(publicSeat(alder,1).getByText("Black Cat",{exact:true})).toBeVisible();
+    await button(rowan,"Confirm play").click();
+    for(const page of pages)
+      await expect(publicSeat(page,3).getByText("Black Cat",{exact:true})).toBeVisible();
+    await handoff(rowan,"End turn");
+
+    await expect(title(bramble,"Your turn")).toBeVisible();
+    await button(bramble,"Draw 2 and end").click();
+    await expect(title(bramble,"The Black Cat calls for a Tryal")).toBeVisible();
+    await expect(bramble.getByText("The Black Cat sits with Bramble.",{exact:false})).toBeVisible();
+    await button(bramble,"Tryal 1").click();
+    await button(bramble,"Reveal to the table").click();
+    await Promise.all(pages.map(async page=>{
+      await expect(title(page,"Take a Tryal from your left")).toBeVisible();
+      await button(page,"Tryal 2").click();
+      await button(page,"Lock my Tryal pick").click();
+    }));
+    await expect(title(alder,"Your turn")).toBeVisible({timeout:11000});
+    await button(alder,/^Curse /).click();
+    await button(alder,"Select Bramble").click();
+    await expect(button(alder,"Confirm play")).toBeDisabled();
+    await button(alder,"Discard Black Cat").click();
+    await button(alder,"Confirm play").click();
+    for(const page of pages) {
+      await expect(publicSeat(page,3).getByText("Black Cat",{exact:true})).toHaveCount(0);
+      await expect(publicSeat(page,0).getByText("Asylum",{exact:true})).toBeVisible();
+    }
+    await handoff(alder,"End turn");
+
+    await expect(title(fern,"Your turn")).toBeVisible();
+    await button(fern,"Draw 2 and end").click();
+    await expect(title(rowan,"The village sleeps")).toBeVisible();
+    await button(rowan,"Select Alder").click();
+    await button(rowan,"Lock target").click();
+    await Promise.all(pages.map(async page=>{
+      const silent = button(page,"Stay silent");
+      await expect(silent).toBeVisible({timeout:16000});
+      await silent.click();
+    }));
+    for(const page of pages)
+      await expect(page.getByText("Alder survived: Asylum stopped the attack.",{exact:true}).first()).toBeVisible({timeout:9000});
+    await button(alder,"Continue to Day 2").click();
+
+    // Conspiracy will be among the four cards before the next Night after refill.
+    const pass = title(alder,"Take a Tryal from your left");
+    for(let step=0;step<2;step++){
+      const player = pages[(2+step)%4];
+      await title(player,"Your turn").or(title(player,"Take a Tryal from your left")).waitFor();
+      if(await title(player,"Take a Tryal from your left").isVisible()) break;
+      await button(player,"Draw 2 and end").click();
+      await expect(title(player,"Your turn")).toHaveCount(0);
+    }
+    await expect(pass).toBeVisible();
+    await expect(button(alder,"Reveal to the table")).toHaveCount(0);
+    await expect(alder.getByText("Day 2 begins.",{exact:true})).toBeVisible();
+  } finally {
+    await Promise.all(contexts.map(c=>c.close()));
+  }
+});

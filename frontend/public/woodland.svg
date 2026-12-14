@@ -51,4 +51,24 @@
   <symbol id="witness" viewBox="0 0 96 80">
     <circle cx="48" cy="40" r="31" fill="#dcc086"/><path d="M25 40q23-30 46 0-23 30-46 0" fill="#ede2bc" stroke="#735459" stroke-width="3"/><circle cx="48" cy="40" r="10" fill="#586958"/><circle cx="48" cy="40" r="5" fill="#382f38"/>
   </symbol>
+  <symbol id="piety" viewBox="0 0 96 80">
+    <circle cx="48" cy="40" r="30" fill="#a4c1c1"/>
+    <path d="M25 40q12 24 23 12 11 12 23-12M48 51V21m-6 5 6-6 6 6M35 40h26" fill="none" stroke="#345166" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="asylum" viewBox="0 0 96 80">
+    <circle cx="48" cy="40" r="30" fill="#a4c1ce"/>
+    <path d="M27 37 48 21l21 16v22H27Z" fill="#345166"/>
+    <path d="M44 59V44q4-8 8 0v15" fill="#fcdf9e"/>
+  </symbol>
+  <symbol id="curse" viewBox="0 0 96 80">
+    <circle cx="48" cy="40" r="30" fill="#c7b49f"/>
+    <path d="M30 56 41 36l-3-14 11 9 12-9-3 15 9 19Z" fill="#635064"/>
+    <path d="M46 41h4m-4 6 4 3 4-4" stroke="#ffdf8a" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="scapegoat" viewBox="0 0 96 80">
+    <circle cx="48" cy="40" r="30" fill="#c2c69a"/>
+    <path d="M34 36q-11-6-7-17 9 3 15 12m20 5q11-6 7-17-9 3-15 12" fill="none" stroke="#4c6856" stroke-width="4"/>
+    <path d="M31 35q17-15 34 0l-9 22-8 6-8-6Z" fill="#536b58"/>
+    <path d="M39 40h2m14 0h2m-11 9h4" stroke="#f4dfab" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
 </svg>
