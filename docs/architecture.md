@@ -26,3 +26,6 @@ Unit tests for game transitions; property tests for card conservation and secret
 ```
 
 **Security:** `action_id` is for deduplication, not authorization. Server authenticates the player session and checks ownership of card instances.
+
+## Opening playtest boundary
+The four-seat opening is a separate mode from the deterministic Day-to-Night training fixture. The server shuffles the small supported Playing deck and the four-seat Tryal distribution. When the Witch locks a Dawn choice, only that seat receives an updated private view. The public sequence and deadline are unchanged; the common timer reveals the Black Cat and starts the first clockwise lap. The server rejects commands from non-active players, skips eliminated seats, and stops the opening after one lap. The client draws the same table with responsive HTML, CSS and vector artwork; it does not decide outcomes.

@@ -1,0 +1,80 @@
+import {test, expect, devices, type Page} from "@playwright/test";
+
+test("four independent seats finish the opening in Cat-first clockwise order", async ({browser,baseURL},info) => {
+  const names = ["Moss", "Fern", "Rowan", "Bramble"];
+  const contexts = await Promise.all(names.map((_, i) =>
+    browser.newContext(i === 1 ? {...devices["Pixel 7"],baseURL} : {baseURL})));
+  const pages = await Promise.all(contexts.map(ctx=>ctx.newPage()));
+  const visibleFrames: unknown[][] = names.map(()=>[]);
+  pages.forEach((page,i)=>page.on("websocket", socket=>socket.on("framereceived", frame=>{
+    visibleFrames[i].push(JSON.parse(String(frame.payload)));
+  })));
+  async function fill(page: Page,i: number){
+    await page.getByLabel("Display name").fill(names[i]);
+  }
+  try {
+    const host=pages[0];
+    await host.goto("/");
+    await fill(host,0);
+    await host.getByRole("button",{name:"Host a table"}).click();
+    const room=(await host.locator(".room-label b").innerText()).trim();
+    await expect(host.getByRole("button",{name:"Start first Dawn"})).toBeDisabled();
+    // Join sequentially so the seat IDs and the expected clockwise order match.
+    for (let i=1;i<4;i++) {
+      await pages[i].goto(`/?room=${room}`);
+      await fill(pages[i],i);
+      await pages[i].getByRole("button",{name:"Join table"}).click();
+      await expect(host.getByText(`${names[i]} took a seat.`,{exact:true})).toBeVisible();
+    }
+    await host.getByRole("button",{name:"Start first Dawn"}).click();
+    await Promise.all(pages.map(async (p)=>await expect(p.getByRole("heading",{name:"The lanterns are low"})).toBeVisible()));
+    let totalDawnControls=0;
+    let witch:Page|undefined;
+    for (const p of pages) {
+      const input=p.getByRole("button",{name:"Lock Black Cat placement"});
+      const count=await input.count();
+      totalDawnControls+=count;
+      if(count) witch=p;
+    }
+    expect(totalDawnControls).toBe(1);
+    await expect(witch).toBeTruthy();
+    const reference=pages.find(p=>p!==witch)!;
+    await witch!.getByRole("button",{name:"Place by Rowan",exact:true}).click();
+    await expect(reference.getByText("Black Cat",{exact:true})).toHaveCount(0);
+    await witch!.getByRole("button",{name:"Lock Black Cat placement"}).click();
+    await expect(reference.getByText("Black Cat",{exact:true})).toHaveCount(0);
+    await expect(pages[2].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});
+    await expect(pages[1].getByRole("heading",{name:"Rowan’s turn",exact:true})).toBeVisible();
+    for (const p of pages) await expect(p.getByTestId("seat-2").getByText("Black Cat",{exact:true})).toBeVisible();
+    await pages[1].reload();
+    await expect(pages[1].getByText("Your seat: Fern",{exact:true})).toBeVisible();
+    await expect(pages[1].getByRole("heading",{name:"Rowan’s turn",exact:true})).toBeVisible();
+    if (process.env.ASHEN_CAPTURE === "1") {
+      await pages[2].screenshot({path:info.outputPath("active-day-desktop.png"),fullPage:true});
+      await pages[1].screenshot({path:info.outputPath("watching-day-phone.png"),fullPage:true});
+    }
+    for (const i of [2,3,0,1]) {
+      const active=pages[i];
+      await expect(active.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
+      await expect(active.getByRole("button",{name:"Draw 2 and end",exact:true})).toBeVisible();
+      await expect(pages[(i+1)%4].getByRole("button",{name:"Draw 2 and end",exact:true})).toHaveCount(0);
+      await active.getByRole("button",{name:"Draw 2 and end",exact:true}).click();
+    }
+    const privateIds=new Set<string>();
+    for (const [i, frames] of visibleFrames.entries()) {
+      await expect(pages[i].getByRole("heading",{name:"First Day complete",exact:true})).toBeVisible();
+      const packets=frames as {phase:string; blackCat:number|null; you:{seat:number;hand:{id:string}[]}; players:object[]}[];
+      expect(packets.length).toBeGreaterThan(3);
+      const dawn=packets.find(f=>f.phase==="dawn")!;
+      expect(dawn.you.seat).toBe(i);
+      expect(dawn.blackCat).toBeNull();
+      expect(dawn.you.hand).toHaveLength(3);
+      for(const card of dawn.you.hand){ expect(privateIds.has(card.id)).toBe(false);privateIds.add(card.id); }
+      for(const f of packets) expect(f.players.every(p=>!("hand" in p) && !("role" in p) && !("token" in p))).toBe(true);
+    }
+    const mobileWidth = await pages[1].evaluate(() => ({content:document.documentElement.scrollWidth, viewport:innerWidth}));
+    expect(mobileWidth.content).toBeLessThanOrEqual(mobileWidth.viewport);
+  } finally {
+    await Promise.all(contexts.map(ctx=>ctx.close()));
+  }
+});

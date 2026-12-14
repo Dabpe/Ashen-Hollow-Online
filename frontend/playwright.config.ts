@@ -13,7 +13,7 @@ export default defineConfig({
   webServer: {
     command: `${cmd} -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8011`,
     cwd: fileURLToPath(new URL("..", import.meta.url)),
-    env: { ASHEN_NIGHT_MS: "2200" },
+    env: { ASHEN_NIGHT_MS: "2200", ASHEN_DAWN_MS: "6000" },
     url: "http://127.0.0.1:8011/api/health",
     reuseExistingServer: false,
   },
