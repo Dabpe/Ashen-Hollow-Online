@@ -5,6 +5,8 @@ import "./art-pass.css";
 import "./table-sprint.css";
 import "./approved-table.css";
 import "./demo-parity.css";
+import "./first-dawn.css";
+import { BlackCatGuide, OwnTryals, roleHelp } from "./first-dawn";
 import { DemoIcon } from "./demo-icons";
 import { GripCard, PublicFlight } from "./card-motion";
 import { characterPreviews } from "./character-preview";
@@ -314,6 +316,7 @@ function App() {
   const [grippedCard, setGrippedCard] = useState<string | null>(null);
   const [profileSeat, setProfileSeat] = useState<number | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [ownTryalsOpen, setOwnTryalsOpen] = useState(false);
   const [inspectedCard, setInspectedCard] = useState<string | null>(null);
   const [pickedSeat, setPickedSeat] = useState<number | null>(null);
   const [pickedSource, setPickedSource] = useState<number | null>(null);
@@ -344,7 +347,7 @@ function App() {
   function leave() {
     writeSession(storageKey, null);
     setSeat(null); setTable(null); setOnline(false);
-    resetPreview(); setInspectedCard(null); setProfileSeat(null); setDiscardOpen(false); setCopied(false); setShownInvite(null);
+    resetPreview(); setInspectedCard(null); setProfileSeat(null); setDiscardOpen(false); setOwnTryalsOpen(false); setCopied(false); setShownInvite(null);
   }
   function rememberInvite(key: string) {
     writeSession(inviteStorageKey, key);
@@ -693,7 +696,7 @@ function App() {
     : isDawn ? "Waiting for the Black Cat reveal" : catReveal ? "Black Cat reveal" : cardPass ? "Tryals are changing hands"
     : isNight ? "Night choices are private" : table.phase === "confession" ? "Choices are private until the bell"
     : table.phase === "morning" ? "The Dawn report is in" : "The table is at rest";
-  const turnHint = table.you.canPlay ? table.you.canEnd ? "Play another card or end your turn." : "Inspect a card or draw to end your turn."
+  const turnHint = table.you.canPlay ? table.you.canEnd ? "Play another card or end your turn." : "Tap a card in your hand to read it, or tap the deck to draw two cards and end your turn."
     : table.you.canReveal ? "Choose one face-down Tryal." : null;
   const heading = table.phase === "lobby" ? "Gather your friends" :
     isDawn ? "The lanterns are low" :
@@ -717,6 +720,24 @@ function App() {
     {!online && <section className="connection-help panel" role="status">
       <p>Reconnecting to your seat. Keep this tab open; the table may still be playing.</p>
       <button onClick={()=>retryConnection(n=>n+1)}>Try reconnecting</button>
+    </section>}
+    {me?.alive && table.you.role && table.phase !== "lobby" && <section className="private-start panel" aria-label="Your private role and Tryals">
+      <div className="private-start-top">
+        <div className="private-role">
+          <small>YOUR ROLE · PRIVATE</small>
+          <strong>{table.you.role}</strong>
+          {isDawn && <p>{roleHelp(table.you.role)}</p>}
+        </div>
+        <button type="button" className="my-tryals-trigger" aria-haspopup="dialog" onClick={() => setOwnTryalsOpen(true)}>
+          <span aria-hidden="true">◇</span> My Tryals <small>{table.you.tryals.length}</small>
+        </button>
+      </div>
+      {isDawn && (dawn ? <>
+        <BlackCatGuide choices={table.players.filter(p => p.alive)} selected={dawn.locked ? dawn.selected : selected?.id ?? null}
+          locked={dawn.locked} expired={seconds === 0} disabled={pending || !online}
+          onSelect={setPickedSeat} onLock={() => {if (selected) void run({type:"dawn",target:selected.id});}}/>
+        {!!dawn.allies?.length && <p className="dawn-allies"><strong>Fellow Witches:</strong> {dawn.allies.map(id => table.players.find(p => p.id === id)?.name).filter(Boolean).join(", ")}.</p>}
+      </> : <p className="dawn-wait"><strong>What to do now:</strong> Check My Tryals, then wait for Dawn. The player who gets the Black Cat takes the first turn.</p>)}
     </section>}
     {table.phase !== "lobby" && <section className="turn-guide" aria-label="Table at a glance">
       <div className="turn-readout">
@@ -847,16 +868,6 @@ function App() {
             </div>}
             {!table.you.host && <p>Waiting for the host to start.</p>}
           </div>}
-          {isDawn && <div className="moment night-moment">
-            <p>The Black Cat will be revealed when the lantern lights.</p>
-            {dawn ? <>
-              {!!dawn.allies?.length && <p>Only your side: fellow Witches at {dawn.allies.map(id => table.players[id]?.name).filter(Boolean).join(", ")}.</p>}
-              <p><strong>Only you:</strong> {dawn.locked ? `Placement locked for ${table.players.find(p => p.id === dawn.selected)?.name || "your chosen seat"}. Wait for Dawn.` : "Choose a seat for the Black Cat. You may choose your own seat."}</p>
-              {!dawn.locked && <><p>If you don’t choose, the table will pick a seat at random.</p>
-                <button className="gold" disabled={pending || !online || !selected || seconds === 0}
-                  onClick={() => selected && void run({type:"dawn",target:selected.id})}>Lock Black Cat placement</button></>}
-            </> : <p>Wait for Dawn. No choices are shown to the table yet.</p>}
-          </div>}
           {table.phase === "day" && <p className="moment">{table.you.canPass ? "No legal play or draw is available. Pass to the next living seat." :
             scapegoat && card ? (source ? `Now choose where to move ${source.name}’s cards.` : "Choose a seat to move cards from.") : table.you.canPlay ? (table.you.canDraw ? "Inspect a card in your hand, or draw two to end your turn." : "Play another card if you can, or end your turn.") :
             "Watch the card travel to its target. Private choices stay hidden."}</p>}
@@ -919,8 +930,10 @@ function App() {
           </div>}
         </section>
         {table.phase !== "lobby" && <section className="hand panel" id="private-hand" aria-label="Your private cards">
-          <h2>Only you <span>{table.you.role || "Spectating"}</span></h2>
-          {me?.alive ? <><p className="tryals-own">Your Tryals: {table.you.tryals.join(" · ")}</p>
+          <div className="private-hand-heading"><h2>Only you <span>{table.you.role || "Spectating"}</span></h2>
+            {me?.alive && <button type="button" aria-haspopup="dialog" onClick={() => setOwnTryalsOpen(true)}>View My Tryals</button>}
+          </div>
+          {me?.alive ? <>
             {table.you.conspiracyReceived && <p className="conspiracy-receipt"><strong>Last Conspiracy:</strong> You received {table.you.conspiracyReceived}.</p>}
             {table.you.hand.length > 0 && <p className="hand-hint">Drag to a seat or tap to inspect. Nothing is played until you confirm.</p>}
             {table.you.canPlay && <div className="hand-actions">
@@ -962,6 +975,8 @@ function App() {
       </div>
       <PublicLog key={table.code} entries={table.log} players={table.players} seatName={me?.name} onLeave={leave} />
     </div>
+    {ownTryalsOpen && me?.alive && table.phase !== "lobby" && <OwnTryals key={table.code}
+      faces={table.you.tryals} revealed={me.tryals} onClose={() => setOwnTryalsOpen(false)} />}
     {discardOpen && table.discardPile && <DiscardInspector key={table.code} pile={table.discardPile} onClose={() => setDiscardOpen(false)} />}
     {table.phase !== "lobby" && profilePlayer && <PlayerProfile key={table.code} player={profilePlayer} hasCat={table.blackCat === profilePlayer.id} onClose={() => setProfileSeat(null)} />}
     {inspecting && <CardInspector key={inspecting.id} card={inspecting} ready={blocked === null} blocked={blocked}

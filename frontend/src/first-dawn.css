@@ -1,0 +1,39 @@
+.private-start.panel {
+  margin: .65rem 0;
+  padding: .7rem .9rem;
+  border: 1px solid #6f6044;
+  background: linear-gradient(120deg, #242820, #20251f 65%);
+  color: #f8e9ca;
+}
+.private-start-top { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.private-role { min-width: 0; }
+.private-role > small { display: block; font-size: .64rem; letter-spacing: .13em; color: #d5bb87; }
+.private-role > strong { display: block; font: 700 clamp(1.14rem, 3vw, 1.58rem)/1.18 var(--display, Georgia, serif); }
+.private-start p { margin: .34rem 0; line-height: 1.4; color: #eee2c9; }
+.private-start .my-tryals-trigger { white-space: nowrap; flex: none; min-height: 44px; border-color: #b29964; padding-inline: .7rem; }
+.my-tryals-trigger small { color: #ddc595; margin-left: .3rem; }
+.cat-guide { margin-top: .55rem; padding: .65rem .75rem; border: 1px solid #8974a8; border-radius: .65rem; background: #292234; color: #f0e6fd; }
+.cat-guide > div:first-child { display: flex; gap: .5rem; align-items: center; }
+.cat-guide svg { width: 1.6rem; height: 1.6rem; flex: none; color: #dfbeff; }
+.cat-guide > small { color: #e3d0ef; }
+.cat-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .45rem .65rem; margin: .42rem 0; }
+.cat-controls label { display: grid; gap: .24rem; color: inherit; font-size: .83rem; }
+.cat-controls select { min-height: 44px; min-width: 12rem; max-width: 100%; font-size: 1rem; color-scheme: dark; }
+.cat-controls button { min-height: 44px; }
+.own-tryals-dialog { width: min(42rem, calc(100% - 1.4rem)); max-height: 88dvh; overflow-y: auto; }
+.own-tryal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem; }
+.own-tryal-cards button { display: grid; align-content: center; gap: .24rem; text-align: center; min-height: 7rem; padding: .44rem .3rem; border: 1px solid #a98e56; background: linear-gradient(150deg,#433953,#241e2d); color: #fff0d5; }
+.own-tryal-cards button[aria-pressed="true"] { border: 2px solid #ffe399; box-shadow: inset 0 0 0 1px #ffe399; }
+.own-tryal-cards span { font-size: 1.45rem; }
+.own-tryal-cards small { font-size: .7rem; color: #e2d3ee; }
+.own-tryal-detail { border-top: 1px solid #a98e56; margin-top: .65rem; padding-top: .55rem; }
+.own-tryal-detail h3, .own-tryal-detail p { margin: .25rem 0; }
+@media (max-width: 520px) {
+  .private-start.panel { padding: .6rem; }
+  .private-start-top { align-items: start; gap: .45rem; }
+  .cat-controls > * { width: 100%; }
+  .cat-controls select { min-width: 0; }
+  .own-tryal-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.private-hand-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.private-hand-heading button { min-height: 44px; }

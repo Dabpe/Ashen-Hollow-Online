@@ -18,7 +18,7 @@ from .game import Mode, Preset, RuleError, Table
 playtest_access = PlaytestAccess.from_env()
 app = FastAPI(title="Ashen Hollow", docs_url=None, redoc_url=None, openapi_url=None)
 NIGHT_MS = max(400, int(os.environ.get("ASHEN_NIGHT_MS", "24000")))
-DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "20000")))
+DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "40000")))
 MATCH_SLOT_MS = max(400, int(os.environ.get("ASHEN_MATCH_SLOT_MS", "12000")))
 CONFESSION_MS = max(400, int(os.environ.get("ASHEN_CONFESSION_MS", "18000")))
 CONSPIRACY_MS = max(400, int(os.environ.get("ASHEN_CONSPIRACY_MS", "24000")))

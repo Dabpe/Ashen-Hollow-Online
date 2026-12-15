@@ -47,15 +47,19 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       expect(guard).toBeGreaterThanOrEqual(0);
       const checkTransfer = scenario === "conspiracy";
       const first = checkTransfer ? target : observer;
-      const rows = await Promise.all(pages.map(async p =>
-        (await p.locator(".tryals-own").innerText()).replace("Your Tryals: ", "").split(" · ")));
-      const safeCatSlot = rows[first].indexOf("Not a Witch");
       let sawConspiracy = false;
       let nightDrawer = -1;
       const choice=pages[witch].getByRole("button",{name:`Place by ${names[first]}`,exact:true});
       await choice.click();
       await pages[witch].getByRole("button",{name:"Lock Black Cat placement",exact:true}).click();
       await expect(pages[first].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:phaseWait});
+      const rows = await Promise.all(pages.map(async p => {
+        await p.getByRole("button",{name:"View My Tryals",exact:true}).click();
+        const faces = await p.getByRole("dialog",{name:"My Tryals"}).locator(".tryal-face").allTextContents();
+        await p.getByRole("button",{name:"Close My Tryals",exact:true}).click();
+        return faces;
+      }));
+      const safeCatSlot = rows[first].indexOf("Not a Witch");
       if (checkHomeKit) {
         const fern = pages[1];
         const hand = fern.getByRole("region",{name:"Your private cards"});
@@ -136,7 +140,9 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
             else
               await expect(pages[witch].getByRole("heading",{name:/Only you Witch and Guard/})).toBeVisible();
             await expect(pages[witch].getByRole("heading",{name:/Only you Witch/})).toBeVisible();
-            await expect(pages[witch].locator(".tryals-own")).not.toContainText(/(?<!Not a )\bWitch\b/);
+            await pages[witch].getByRole("button",{name:"View My Tryals",exact:true}).click();
+            expect(await pages[witch].getByRole("dialog",{name:"My Tryals"}).locator(".tryal-face").allTextContents()).not.toContain("Witch");
+            await pages[witch].getByRole("button",{name:"Close My Tryals",exact:true}).click();
             await expect(pages[0].getByTestId(`seat-${receivedWitch}`).getByText(/^Witch$/)).toHaveCount(0);
             await expect(pages[0].getByRole("complementary",{name:"Public action log"})).not.toContainText(/received Witch|received Constable/);
             const next=(first+j+1)%4;

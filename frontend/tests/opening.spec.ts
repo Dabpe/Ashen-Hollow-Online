@@ -1,9 +1,10 @@
 import {test, expect, devices, type Page} from "@playwright/test";
 
 test("four independent seats finish the opening in Cat-first clockwise order", async ({browser,baseURL},info) => {
+  test.setTimeout(45_000);
   const names = ["Moss", "Fern", "Rowan", "Bramble"];
   const contexts = await Promise.all(names.map((_, i) =>
-    browser.newContext(i === 1 ? {...devices["Pixel 7"],baseURL} : {baseURL})));
+    browser.newContext({...devices["Pixel 7"],baseURL, viewport: i === 2 ? {width:1180,height:870} : devices["Pixel 7"].viewport})));
   const pages = await Promise.all(contexts.map(ctx=>ctx.newPage()));
   const visibleFrames: unknown[][] = names.map(()=>[]);
   pages.forEach((page,i)=>page.on("websocket", socket=>socket.on("framereceived", frame=>{
@@ -41,9 +42,25 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     expect(totalDawnControls).toBe(1);
     await expect(witch).toBeTruthy();
     const reference=pages.find(p=>p!==witch)!;
-    await witch!.getByRole("button",{name:"Place by Rowan",exact:true}).click();
+    const roleArea = witch!.getByRole("region",{name:"Your private role and Tryals"});
+    await expect(roleArea.getByText(/^Witch(?: and Guard)?$/)).toBeVisible();
+    await expect(reference.getByLabel("Choose a player",{exact:true})).toHaveCount(0);
+    const lock = witch!.getByRole("button",{name:"Lock Black Cat placement"});
+    await expect(lock).toBeDisabled();
+    await roleArea.getByRole("button",{name:/My Tryals/}).tap();
+    const inspect = witch!.getByRole("dialog",{name:"My Tryals"});
+    await expect(inspect.locator(".tryal-face")).toHaveCount(5);
+    const ownWitch = inspect.getByRole("button",{name:/Tryal \d+ Witch Hidden/});
+    await ownWitch.tap();
+    await expect(inspect.getByText(/Having this card makes you Witch-aligned/)).toBeVisible();
+    await expect(reference.getByRole("dialog",{name:"My Tryals"})).toHaveCount(0);
+    await inspect.getByRole("button",{name:"Close My Tryals"}).tap();
+    await witch!.getByLabel("Choose a player",{exact:true}).selectOption("2");
     await expect(reference.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
-    await witch!.getByRole("button",{name:"Lock Black Cat placement"}).click();
+    await expect(lock).toBeEnabled();
+    await lock.tap();
+    await expect(roleArea.getByText(/Placement locked for Rowan/)).toBeVisible();
+    if (process.env.ASHEN_CAPTURE === "1") await witch!.screenshot({path:info.outputPath("witch-dawn-phone.png")});
     await expect(reference.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
     await expect(pages[2].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});
     await expect(pages[1].getByRole("heading",{name:"Rowan’s turn",exact:true})).toBeVisible();
