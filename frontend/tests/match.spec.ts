@@ -194,7 +194,14 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       await host.getByRole("button",{name:"Continue to Day 2",exact:true}).click();
       let following = (nightDrawer+1)%4;
       if (!save && following === target) following = (following+1)%4;
-      await expect(pages[following].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
+      const nextTurn = pages[following].getByRole("heading",{name:"Your turn",exact:true});
+      const interruptedAgain = pages[following].getByRole("heading",{name:"The Black Cat calls for a Tryal",exact:true});
+      await expect(nextTurn.or(interruptedAgain)).toBeVisible();
+      if (await interruptedAgain.isVisible()) {
+        // If Night was the first draw, the remaining draw can pull Conspiracy
+        // from the recycled deck before the next seat takes its normal turn.
+        await expect(pages[nightDrawer].getByRole("button",{name:"Reveal to the table",exact:true})).toBeVisible();
+      }
       await expect(host.getByText("Day 2 begins.",{exact:true})).toBeVisible();
     }finally{
       await Promise.all(contexts.map(c=>c.close()));

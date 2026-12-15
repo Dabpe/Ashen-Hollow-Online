@@ -41,15 +41,20 @@ class Identity(StrictBody):
     name: Name
 
 
+class CreateRoom(Identity):
+    capacity: Annotated[int, Field(strict=True, ge=4, le=12)] = 4
+
+
 class Action(StrictBody):
     type: Literal["start", "dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
-    target: Annotated[int, Field(ge=0, le=3)] | None = None
-    source: Annotated[int, Field(ge=0, le=3)] | None = None
+    target: Annotated[int, Field(ge=0, le=11)] | None = None
+    source: Annotated[int, Field(ge=0, le=11)] | None = None
     table_card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
     slot: Annotated[int, Field(ge=0, le=8)] | None = None
     card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
+    use_skill: Annotated[bool, Field(strict=True)] = False
     fill: bool = False
     preset: Preset = "guard_save"
     mode: Mode = "scripted"
@@ -181,7 +186,7 @@ async def health():
 
 
 @app.post("/api/rooms", status_code=201)
-async def create_room(data: Identity):
+async def create_room(data: CreateRoom):
     stale = [code for code, r in rooms.items() if not r.sinks and time.monotonic() - r.touched > ROOM_AGE]
     for code in stale:
         rooms.pop(code)
@@ -190,7 +195,7 @@ async def create_room(data: Identity):
     code = "".join(secrets.choice(ALPHABET) for _ in range(5))
     while code in rooms:
         code = "".join(secrets.choice(ALPHABET) for _ in range(5))
-    room = Room(code)
+    room = Room(code, table=Table(capacity=data.capacity))
     response = claim(room, data.name)
     rooms[code] = room
     return response
@@ -237,7 +242,7 @@ async def watch(socket: WebSocket, code: str):
         room = get_room(code)
         hello = await asyncio.wait_for(socket.receive_json(), timeout=5)
         seat = find_seat(room, hello.get("token")) if isinstance(hello, dict) else None
-        if seat is None or len(room.sinks) >= 20 or sum(s == seat for s in room.sinks.values()) >= 5:
+        if seat is None or len(room.sinks) >= room.table.capacity * 5 or sum(s == seat for s in room.sinks.values()) >= 5:
             await socket.close(code=1008)
             return
     except (HTTPException, TimeoutError, ValueError):

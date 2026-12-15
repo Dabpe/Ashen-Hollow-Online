@@ -42,12 +42,12 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     await expect(witch).toBeTruthy();
     const reference=pages.find(p=>p!==witch)!;
     await witch!.getByRole("button",{name:"Place by Rowan",exact:true}).click();
-    await expect(reference.getByText("Black Cat",{exact:true})).toHaveCount(0);
+    await expect(reference.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
     await witch!.getByRole("button",{name:"Lock Black Cat placement"}).click();
-    await expect(reference.getByText("Black Cat",{exact:true})).toHaveCount(0);
+    await expect(reference.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
     await expect(pages[2].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});
     await expect(pages[1].getByRole("heading",{name:"Rowan’s turn",exact:true})).toBeVisible();
-    for (const p of pages) await expect(p.getByTestId("seat-2").getByText("Black Cat",{exact:true})).toBeVisible();
+    for (const p of pages) await expect(p.getByTestId("seat-2").getByRole("button",{name:"Black Cat",exact:true})).toBeVisible();
     await pages[1].reload();
     await expect(pages[1].getByText("Your seat: Fern",{exact:true})).toBeVisible();
     await expect(pages[1].getByRole("heading",{name:"Rowan’s turn",exact:true})).toBeVisible();

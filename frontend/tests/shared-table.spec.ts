@@ -53,7 +53,7 @@ test("four separate seats see only the confirmed card and finish a Day round",as
     await mouseDrag(owner,evidence,seat(owner,2).locator(".seat-anchor"));
     await expect(seat(owner,2).getByTestId("parked-card")).toContainText("Waiting for confirmation");
     await expect(owner.getByRole("button",{name:"Confirm play"})).toBeEnabled();
-    await expect(seat(owner,2)).toContainText("0 accusations");
+    await expect(seat(owner,2).locator('[aria-label="0 accusations"]')).toBeVisible();
     for (const p of pages.slice(1)) {
       await expect(park(p)).toHaveCount(0);
       await expect(publicLog(p).getByText(played)).toHaveCount(0);
@@ -73,7 +73,7 @@ test("four separate seats see only the confirmed card and finish a Day round",as
     await owner.mouse.dblclick(c.x,c.y);
     await Promise.all(pages.map(async p=>{
       await expect(publicLog(p).getByText(played)).toHaveCount(1);
-      await expect(seat(p,2)).toContainText("3 accusations");
+      await expect(seat(p,2).locator('[aria-label="3 accusations"]')).toBeVisible();
       await expect(seat(p,2)).toContainText("Evidence from Reed");
       await expect(park(p)).toHaveCount(0);
     }));
@@ -147,6 +147,6 @@ test("touch drag on a compact screen parks the card and cancel returns it",async
     await session.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
     await expect(p.getByTestId("parked-card")).toHaveCount(0);
     await expect(card).toBeVisible();
-    await expect(p.getByTestId("seat-1")).toContainText("4 accusations");
+    await expect(p.getByTestId("seat-1").locator('[aria-label="4 accusations"]')).toBeVisible();
   }finally{ await ctx.close(); }
 });

@@ -1,0 +1,33 @@
+# 4–12-player shared table alpha
+
+Start at the lobby, select a size from 4 to 12, host a table, and open the
+invitation in a separate browser session for each player. Starting a real
+match requires all reserved seats. The four-seat scripted training round is
+still available. The opening is a separate shorter mode.
+
+- The authoritative server deals the Tryal distribution for the configured
+  room size. At 6–12 players the two starting Witch Tryals are dealt to
+  different seats. The Witches share only their side’s lock-in privately.
+- The live table uses the approved portrait artwork, day/night clearing,
+  mirrored accusation/skill badges, fanned hand and public card guide.
+  Public cards have inspectable badges; hidden hands and choices remain
+  private. Staged card plays affect the table only after confirmation.
+- Matchmaker takes two other living seats. A successful direct Night
+  elimination also eliminates the linked partner. No second elimination if
+  the original target survives or if a Tryal knocked them out. Curse removes
+  the link from either portrait and discards one card.
+- Reed’s Quiet Lantern is live in a small-deck match when a player joins
+  under the unique name **Reed**. It can be committed once during Confession,
+  protects against the direct Night attack without revealing a Tryal, and
+  shows the remaining public count after resolution. Other ability badges
+  open design descriptions only. This is not yet the complete planned deck
+  or all 15 live character powers.
+- The Windows kit is for same trusted Wi-Fi only. This update does not
+  deploy the game or prove physical phones across networks.
+
+The real table is still a playtest. Keep the [offline preview](design-preview/README.md)
+for the full visual reference. It can illustrate mechanics that have not yet
+been connected to the rules server.
+
+Run `python -m unittest discover -s backend/tests` and
+`npm --prefix frontend run test:e2e` after building the frontend.

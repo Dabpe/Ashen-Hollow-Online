@@ -27,14 +27,14 @@ test("two face-up Stocks skip exactly two of Pip’s turns and count down public
       await pages[0].getByRole("button",{name:"Select Pip",exact:true}).click();
       if(i===1)await expect(counts[1]).toHaveCount(0);
       await pages[0].getByRole("button",{name:"Confirm play"}).click();
-      await expect(counts[1]).toContainText(`Stocks ×${i}`);
+      await expect(counts[1]).toContainText(`Ⅱ ×${i}`);
     }
     await pages[0].getByRole("button",{name:"End turn",exact:true}).click();
     const draw=async(i:number)=>{
       await expect(pages[i].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
       await pages[i].getByRole("button",{name:"Draw 2 and end",exact:true}).click();
     };
-    for(const badge of counts)await expect(badge).toContainText("Stocks ×1");
+    for(const badge of counts)await expect(badge).toContainText("Ⅱ ×1");
     await expect(pages[1].getByRole("heading",{name:"Moss’s turn",exact:true})).toBeVisible();
     for(const i of [2,3,0])await draw(i);
     for(const badge of counts)await expect(badge).toHaveCount(0);
