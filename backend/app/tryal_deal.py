@@ -46,9 +46,16 @@ def setup_for(players: int) -> TryalSetup:
 def deal_tryals(players: int) -> list[list[str]]:
     """Shuffle all role cards and return a separate, equally sized hand per seat."""
     rule = setup_for(players)
-    cards = (["Not a Witch"] * rule.not_a_witch
-             + ["Witch"] * rule.witch
-             + ["Constable"] * rule.constable)
-    _RNG.shuffle(cards)
+    # Give each starting Witch card a different seat, then randomly deal
+    # the remaining cards; Guard may share allegiance with a Witch.
     width = rule.tryals_per_player
-    return [cards[i:i + width] for i in range(0, len(cards), width)]
+    cards = ["Not a Witch"] * rule.not_a_witch + ["Constable"] * rule.constable
+    witch_seats = set(_RNG.sample(range(players), rule.witch))
+    _RNG.shuffle(cards)
+    hands = []
+    for seat in range(players):
+        hand = ["Witch"] if seat in witch_seats else []
+        hand.extend(cards.pop() for _ in range(width - len(hand)))
+        _RNG.shuffle(hand)
+        hands.append(hand)
+    return hands

@@ -1,0 +1,45 @@
+/* The reviewed clearing, framed portraits, public markers, and compact private hand. */
+.round-table .approved-portrait{display:block;object-fit:cover;border-radius:50%;aspect-ratio:1}
+.round-table .guide-button{min-width:40px;min-height:40px;padding:4px;border-radius:50%;background:#294f4d;color:#ffeab0}
+.round-table .table-avatar{position:relative;width:max-content;margin:auto}
+.round-table .seated-table .seat .seat-anchor{padding:0;background:none;border:0;min-height:0}
+.round-table .seated-table .seat .seat-portrait{width:54px;height:54px;border:2px solid #ebd29c;box-shadow:0 2px 4px #172e37}
+.round-table .seated-table .seat:not(.selected):not(.drop-ready):not(.active):not(.out){background:#173640e8;color:#f0faf4;border-color:#98b9a6;box-shadow:0 3px 0 #172a2c}
+.round-table .role-badge,.round-table .acc-badge{position:absolute;bottom:-1px;display:grid;place-items:center;width:21px;height:21px;min-height:0;border-radius:50%;border:1px solid #c3a97a;font:700 .67rem/1 system-ui;box-shadow:0 1px 2px #142336;padding:0;z-index:1}
+.round-table .role-badge{left:-8px;background:#2c5149;color:#fff1b0}
+.round-table .acc-badge{right:-8px;background:#74403b;color:#ffebd8}
+.round-table .role-badge:focus-visible,.round-table .effect-chip:focus-visible{outline:2px solid #ffe590;outline-offset:2px}
+.round-table .effect-chip{padding:0 5px;min-width:25px;min-height:26px;background:#254e59;color:#fef0b4;border-radius:50%;font-size:.72rem;line-height:1}
+.round-table .table-cards .table-card{padding:0;background:none;border:0}
+.round-table .seat .black-cat .approved-portrait{width:23px;height:23px}
+.round-table .seat .black-cat{animation:cat-arrival .4s ease-out both}
+@keyframes cat-arrival{from{opacity:0;scale:.66;filter:drop-shadow(0 0 9px #c579ff)}to{opacity:1;scale:1}}
+.round-table .seated-table .seats[data-large="true"]{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(57px,auto));padding:6px}
+.round-table .seated-table .seats[data-large="true"] .table-decks{grid-area:2/2/4/4;align-self:center}
+.round-table .seated-table .seats[data-large="true"] .seat{width:100%}
+.round-table .seated-table .seats[data-large="true"] .seat>strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.round-table .seated-table .seats[data-large="true"] .seat-portrait{width:46px;height:46px}
+.round-table .seated-table .seats[data-large="true"] .target{white-space:normal;overflow-wrap:anywhere}
+.round-table .private-spread{display:flex;align-items:center;gap:8px}
+.round-table .private-avatar{flex:none;display:grid;justify-items:center;gap:3px;color:#e7e6ce}
+.round-table .private-avatar small{font-size:.64rem;white-space:nowrap}
+.round-table .private-avatar button{padding:5px;border-radius:11px;background:linear-gradient(110deg,#563724,#b78a53,#613a28);border:1px solid #c19c68;box-shadow:0 3px 0 #45291a}
+.round-table .private-avatar .approved-portrait{width:84px;height:90px;border-radius:6px}
+.round-table .private-spread .hand-cards{flex:1;min-width:0}
+.round-table .card-book ol{padding:0;margin:8px 0;list-style:none}
+.round-table .card-book .guide-row{display:block;padding:6px 0;border-top:1px solid #90aca355}
+.round-table .card-book .guide-row p{margin:2px 0 0}
+@media(max-width:620px){
+  .round-table .seated-table .seats[data-large="true"] .seat-portrait{width:36px;height:36px}
+  .round-table .seated-table .seats[data-large="true"] .seat .target{font-size:.58rem;min-height:32px}
+  .round-table .private-avatar .approved-portrait{width:49px;height:55px}
+  .round-table .private-avatar small{font-size:.56rem}
+  .round-table .private-spread .hand-cards.fanned{justify-content:start;overflow-x:auto;overflow-y:hidden;padding-left:6px}
+  .round-table .private-spread .hand-cards.fanned .card{flex-basis:66px}
+  .round-table .private-spread .hand-cards.fanned .card+.card{margin-inline-start:-17px}
+  .round-table .seat-result{font-size:.55rem}
+}
+@media(prefers-reduced-motion:reduce){.round-table .seat .black-cat{animation:none}}
+.round-table .draw-trigger{width:36px;min-height:40px;padding:0;cursor:pointer;background:#356a78;box-shadow:2px 2px #112a35,4px 4px #b3d8c4}
+.round-table .relic-illustration[data-art="matchmaker"]{background:url("/art/ashen-matchmaker.webp") center/cover no-repeat}
+.round-table .role-badge small{position:absolute;right:9px;top:11px;min-width:15px;padding:1px 2px;border:1px solid #d4bc79;border-radius:9px;background:#203831;color:#fff3c4;font:700 8px/1 system-ui}

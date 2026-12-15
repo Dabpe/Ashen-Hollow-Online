@@ -17,7 +17,7 @@ class OpeningTests(unittest.TestCase):
             self.table.add_seat(name, "test")
 
     def start(self):
-        self.command(0, "start", mode="opening")
+        self.table.start_opening(11000, "opening")
         return next(i for i, s in enumerate(self.table.seats) if "Witch" in s.tryals)
 
     def test_opening_deal_and_hidden_cat(self):

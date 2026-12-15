@@ -1,9 +1,11 @@
+import {lockCharacter, offers, readyRole} from "./setup-flow";
 import {test, expect, devices, type Page} from "@playwright/test";
 
 test("four independent seats finish the opening in Cat-first clockwise order", async ({browser,baseURL},info) => {
+  test.setTimeout(45_000);
   const names = ["Moss", "Fern", "Rowan", "Bramble"];
   const contexts = await Promise.all(names.map((_, i) =>
-    browser.newContext(i === 1 ? {...devices["Pixel 7"],baseURL} : {baseURL})));
+    browser.newContext({...devices["Pixel 7"],baseURL, viewport: i === 2 ? {width:1180,height:870} : devices["Pixel 7"].viewport})));
   const pages = await Promise.all(contexts.map(ctx=>ctx.newPage()));
   const visibleFrames: unknown[][] = names.map(()=>[]);
   pages.forEach((page,i)=>page.on("websocket", socket=>socket.on("framereceived", frame=>{
@@ -19,7 +21,7 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     await host.getByRole("button",{name:"Host a table"}).click();
     const room=(await host.locator(".room-label b").innerText()).trim();
     await host.getByLabel("Playtest mode").selectOption("opening");
-    await expect(host.getByRole("button",{name:"Start first Dawn"})).toBeDisabled();
+    await expect(host.getByRole("button",{name:"Start character selection"})).toBeDisabled();
     // Join sequentially so the seat IDs and the expected clockwise order match.
     for (let i=1;i<4;i++) {
       await pages[i].goto(`/?room=${room}`);
@@ -28,7 +30,24 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
       await expect(host.getByText(`${names[i]} took a seat.`,{exact:true})).toBeVisible();
     }
     await expect(host.getByText("4 players · 5 starting Tryals each · set automatically")).toBeVisible();
-    await host.getByRole("button",{name:"Start first Dawn"}).click();
+    await host.getByRole("button",{name:"Start character selection"}).click();
+    await expect(offers(pages[1])).toHaveCount(2);
+    const options = await offers(pages[1]).evaluateAll(items => items.map(n => n.getAttribute("aria-label")));
+    expect(new Set(options).size).toBe(2);
+    expect(await pages[1].getByRole("dialog",{name:/^You are/}).count()).toBe(0);
+    await lockCharacter(pages[1],1);
+    const picked = options[1]!.slice("Pick ".length);
+    await expect(pages[1].getByText(`${picked} locked in.`,{exact:true})).toBeVisible();
+    await pages[1].reload();
+    await expect(pages[1].getByText(`${picked} locked in.`,{exact:true})).toBeVisible();
+    await Promise.all([pages[0],pages[2],pages[3]].map(p=>lockCharacter(p)));
+    const roleModal = pages[1].getByRole("dialog",{name:/^You are/});
+    await expect(roleModal.getByText(picked,{exact:true})).toBeVisible();
+    const bounds = await roleModal.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(Math.abs(bounds!.y + bounds!.height / 2 - (pages[1].viewportSize()?.height ?? 0) / 2)).toBeLessThan(12);
+    await Promise.all(pages.map(p=>readyRole(p)));
+    await expect(roleModal).toHaveCount(0);
     await Promise.all(pages.map(async (p)=>await expect(p.getByRole("heading",{name:"The lanterns are low"})).toBeVisible()));
     let totalDawnControls=0;
     let witch:Page|undefined;
@@ -41,13 +60,29 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     expect(totalDawnControls).toBe(1);
     await expect(witch).toBeTruthy();
     const reference=pages.find(p=>p!==witch)!;
-    await witch!.getByRole("button",{name:"Place by Rowan",exact:true}).click();
-    await expect(reference.getByText("Black Cat",{exact:true})).toHaveCount(0);
-    await witch!.getByRole("button",{name:"Lock Black Cat placement"}).click();
-    await expect(reference.getByText("Black Cat",{exact:true})).toHaveCount(0);
+    const roleArea = witch!.getByRole("region",{name:"Your private role and Tryals"});
+    await expect(roleArea.getByText(/^Witch(?: and Guard)?$/)).toBeVisible();
+    await expect(reference.getByLabel("Choose a player",{exact:true})).toHaveCount(0);
+    const lock = witch!.getByRole("button",{name:"Lock Black Cat placement"});
+    await expect(lock).toBeDisabled();
+    await roleArea.getByRole("button",{name:/My Tryals/}).tap();
+    const inspect = witch!.getByRole("dialog",{name:"My Tryals"});
+    await expect(inspect.locator(".tryal-face")).toHaveCount(5);
+    const ownWitch = inspect.getByRole("button",{name:/Tryal \d+ Witch Hidden/});
+    await ownWitch.tap();
+    await expect(inspect.getByText(/Having this card makes you Witch-aligned/)).toBeVisible();
+    await expect(reference.getByRole("dialog",{name:"My Tryals"})).toHaveCount(0);
+    await inspect.getByRole("button",{name:"Close My Tryals"}).tap();
+    await witch!.getByRole("combobox",{name:"Choose a player",exact:true}).selectOption("2",{timeout:3500});
+    await expect(reference.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
+    await expect(lock).toBeEnabled();
+    await lock.tap();
+    await expect(roleArea.getByText(/Placement locked for Rowan/)).toBeVisible();
+    if (process.env.ASHEN_CAPTURE === "1") await witch!.screenshot({path:info.outputPath("witch-dawn-phone.png")});
+    await expect(reference.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
     await expect(pages[2].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});
     await expect(pages[1].getByRole("heading",{name:"Rowan’s turn",exact:true})).toBeVisible();
-    for (const p of pages) await expect(p.getByTestId("seat-2").getByText("Black Cat",{exact:true})).toBeVisible();
+    for (const p of pages) await expect(p.getByTestId("seat-2").getByRole("button",{name:"Black Cat",exact:true})).toBeVisible();
     await pages[1].reload();
     await expect(pages[1].getByText("Your seat: Fern",{exact:true})).toBeVisible();
     await expect(pages[1].getByRole("heading",{name:"Rowan’s turn",exact:true})).toBeVisible();

@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {test, expect, devices} from "@playwright/test";
 
 for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy"] as const) {
@@ -36,7 +37,8 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
         await expect(p.getByText(`Your seat: ${names[i]}`,{exact:true})).toBeVisible();
       }
       await expect(host.getByLabel("Playtest mode")).toHaveValue("match");
-      await host.getByRole("button",{name:"Start first Dawn",exact:true}).click();
+      await host.getByRole("button",{name:"Start character selection",exact:true}).click();
+      await enterDawn(pages);
       await Promise.all(pages.map(p=>expect(p.getByRole("heading",{name:"The lanterns are low",exact:true})).toBeVisible()));
       const namesForRoles=await Promise.all(pages.map(p=>p.getByRole("heading",{name:/Only you/}).innerText()));
       const witch=namesForRoles.findIndex(x=>x.includes("Witch"));
@@ -47,15 +49,19 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       expect(guard).toBeGreaterThanOrEqual(0);
       const checkTransfer = scenario === "conspiracy";
       const first = checkTransfer ? target : observer;
-      const rows = await Promise.all(pages.map(async p =>
-        (await p.locator(".tryals-own").innerText()).replace("Your Tryals: ", "").split(" · ")));
-      const safeCatSlot = rows[first].indexOf("Not a Witch");
       let sawConspiracy = false;
       let nightDrawer = -1;
       const choice=pages[witch].getByRole("button",{name:`Place by ${names[first]}`,exact:true});
       await choice.click();
       await pages[witch].getByRole("button",{name:"Lock Black Cat placement",exact:true}).click();
       await expect(pages[first].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:phaseWait});
+      const rows = await Promise.all(pages.map(async p => {
+        await p.getByRole("button",{name:"View My Tryals",exact:true}).click();
+        const faces = await p.getByRole("dialog",{name:"My Tryals"}).locator(".tryal-face").allTextContents();
+        await p.getByRole("button",{name:"Close My Tryals",exact:true}).click();
+        return faces;
+      }));
+      const safeCatSlot = rows[first].indexOf("Not a Witch");
       if (checkHomeKit) {
         const fern = pages[1];
         const hand = fern.getByRole("region",{name:"Your private cards"});
@@ -136,8 +142,10 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
             else
               await expect(pages[witch].getByRole("heading",{name:/Only you Witch and Guard/})).toBeVisible();
             await expect(pages[witch].getByRole("heading",{name:/Only you Witch/})).toBeVisible();
-            await expect(pages[witch].locator(".tryals-own")).not.toContainText(/(?<!Not a )\bWitch\b/);
-            await expect(pages[0].getByTestId(`seat-${receivedWitch}`).locator(".tryal-backs")).not.toContainText(/(?<!Not a )\bWitch\b/);
+            await pages[witch].getByRole("button",{name:"View My Tryals",exact:true}).click();
+            expect(await pages[witch].getByRole("dialog",{name:"My Tryals"}).locator(".tryal-face").allTextContents()).not.toContain("Witch");
+            await pages[witch].getByRole("button",{name:"Close My Tryals",exact:true}).click();
+            await expect(pages[0].getByTestId(`seat-${receivedWitch}`).getByText(/^Witch$/)).toHaveCount(0);
             await expect(pages[0].getByRole("complementary",{name:"Public action log"})).not.toContainText(/received Witch|received Constable/);
             const next=(first+j+1)%4;
             const nextTurn = pages[next].getByRole("heading",{name:"Your turn",exact:true});
@@ -194,7 +202,14 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
       await host.getByRole("button",{name:"Continue to Day 2",exact:true}).click();
       let following = (nightDrawer+1)%4;
       if (!save && following === target) following = (following+1)%4;
-      await expect(pages[following].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
+      const nextTurn = pages[following].getByRole("heading",{name:"Your turn",exact:true});
+      const interruptedAgain = pages[following].getByRole("heading",{name:"The Black Cat calls for a Tryal",exact:true});
+      await expect(nextTurn.or(interruptedAgain)).toBeVisible();
+      if (await interruptedAgain.isVisible()) {
+        // If Night was the first draw, the remaining draw can pull Conspiracy
+        // from the recycled deck before the next seat takes its normal turn.
+        await expect(pages[nightDrawer].getByRole("button",{name:"Reveal to the table",exact:true})).toBeVisible();
+      }
       await expect(host.getByText("Day 2 begins.",{exact:true})).toBeVisible();
     }finally{
       await Promise.all(contexts.map(c=>c.close()));

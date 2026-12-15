@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {test, expect, devices} from "@playwright/test";
 
 test("phone discard inspector groups the same card and updates only after a Tryal is revealed", async ({browser,baseURL})=>{
@@ -17,7 +18,8 @@ test("phone discard inspector groups the same card and updates only after a Trya
       await pages[i].getByRole("button",{name:"Join table"}).click();
       await expect(host.getByText(`${names[i]} took a seat.`,{exact:true})).toBeVisible();
     }
-    await host.getByRole("button",{name:"Start first Dawn"}).click();
+    await host.getByRole("button",{name:"Start character selection"}).click();
+    await enterDawn(pages);
     await pages[3].getByRole("button",{name:"Place by Reed",exact:true}).click();
     await pages[3].getByRole("button",{name:"Lock Black Cat placement"}).click();
     await expect(host.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});

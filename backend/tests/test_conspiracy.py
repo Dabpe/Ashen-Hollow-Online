@@ -12,7 +12,7 @@ class ConspiracyTests(TestCase):
         self.table = Table()
         for name in ("Moss", "Fern", "Rowan", "Bramble"):
             self.table.add_seat(name, "test")
-        self.command(0, "start", now=0, mode="match")
+        self.table.start_opening(100, "match")
         for i, player in enumerate(self.table.seats):
             player.tryals = ["Not a Witch"] * 5
             player.witch_aligned = i == 2

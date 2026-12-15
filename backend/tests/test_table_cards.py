@@ -11,7 +11,7 @@ class TableCardTests(TestCase):
         self.table = Table()
         for name in ("Moss", "Fern", "Rowan", "Bramble"):
             self.table.add_seat(name, "test")
-        self.act(0, "start", now=0, mode="match")
+        self.table.start_opening(100, "match")
         for i, seat in enumerate(self.table.seats):
             seat.tryals = ["Not a Witch"] * 5
             seat.witch_aligned = i == 2
@@ -38,7 +38,7 @@ class TableCardTests(TestCase):
         self.table = Table()
         for name in ("Moss", "Fern", "Rowan", "Bramble"):
             self.table.add_seat(name, "test")
-        self.act(0, "start", now=0, mode="match")
+        self.table.start_opening(100, "match")
         distributed = Counter(k for _, k in self.table.deck + [c for s in self.table.seats for c in s.hand])
         for kind in ("piety", "asylum", "curse", "scapegoat", "conspiracy", "night"):
             self.assertEqual(distributed[kind], 1)

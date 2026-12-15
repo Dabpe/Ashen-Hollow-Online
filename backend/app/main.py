@@ -18,7 +18,9 @@ from .game import Mode, Preset, RuleError, Table
 playtest_access = PlaytestAccess.from_env()
 app = FastAPI(title="Ashen Hollow", docs_url=None, redoc_url=None, openapi_url=None)
 NIGHT_MS = max(400, int(os.environ.get("ASHEN_NIGHT_MS", "24000")))
-DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "20000")))
+DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "40000")))
+CHARACTER_MS = max(400, int(os.environ.get("ASHEN_CHARACTER_MS", "45000")))
+ROLE_MS = max(400, int(os.environ.get("ASHEN_ROLE_MS", "25000")))
 MATCH_SLOT_MS = max(400, int(os.environ.get("ASHEN_MATCH_SLOT_MS", "12000")))
 CONFESSION_MS = max(400, int(os.environ.get("ASHEN_CONFESSION_MS", "18000")))
 CONSPIRACY_MS = max(400, int(os.environ.get("ASHEN_CONSPIRACY_MS", "24000")))
@@ -41,15 +43,21 @@ class Identity(StrictBody):
     name: Name
 
 
+class CreateRoom(Identity):
+    capacity: Annotated[int, Field(strict=True, ge=4, le=12)] = 4
+
+
 class Action(StrictBody):
-    type: Literal["start", "dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
+    type: Literal["start", "pick_character", "ready_role", "dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
-    target: Annotated[int, Field(ge=0, le=3)] | None = None
-    source: Annotated[int, Field(ge=0, le=3)] | None = None
+    target: Annotated[int, Field(ge=0, le=11)] | None = None
+    source: Annotated[int, Field(ge=0, le=11)] | None = None
     table_card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
     slot: Annotated[int, Field(ge=0, le=8)] | None = None
     card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
+    character: Annotated[str, StringConstraints(max_length=24)] | None = None
+    use_skill: Annotated[bool, Field(strict=True)] = False
     fill: bool = False
     preset: Preset = "guard_save"
     mode: Mode = "scripted"
@@ -125,7 +133,13 @@ async def phase_clock(room: Room) -> None:
         table = room.table
         if table.deadline() != due or now_ms() < due:
             continue
-        if table.phase == "dawn":
+        if table.phase == "character_pick":
+            table.finish_character_pick(now_ms() + ROLE_MS)
+            room.publish()
+        elif table.phase == "role_reveal":
+            table.finish_role_reveal(now_ms() + DAWN_MS)
+            room.publish()
+        elif table.phase == "dawn":
             table.finish_dawn()
             room.publish()
         elif table.phase == "night" and table.mode == "match":
@@ -181,7 +195,7 @@ async def health():
 
 
 @app.post("/api/rooms", status_code=201)
-async def create_room(data: Identity):
+async def create_room(data: CreateRoom):
     stale = [code for code, r in rooms.items() if not r.sinks and time.monotonic() - r.touched > ROOM_AGE]
     for code in stale:
         rooms.pop(code)
@@ -190,7 +204,7 @@ async def create_room(data: Identity):
     code = "".join(secrets.choice(ALPHABET) for _ in range(5))
     while code in rooms:
         code = "".join(secrets.choice(ALPHABET) for _ in range(5))
-    room = Room(code)
+    room = Room(code, table=Table(capacity=data.capacity))
     response = claim(room, data.name)
     rooms[code] = room
     return response
@@ -213,12 +227,14 @@ async def act(code: str, action: Action, authorization: TokenHeader = None):
     seat = auth(room, authorization)
     before = room.table.phase
     try:
-        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS, MATCH_SLOT_MS, CONSPIRACY_MS)
+        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS, MATCH_SLOT_MS, CONSPIRACY_MS, CHARACTER_MS, ROLE_MS)
     except RuleError as exc:
         raise HTTPException(409, str(exc)) from exc
     after = room.table.phase
-    if before != after and room.table.deadline() is not None and (room.phase_task is None or room.phase_task.done()):
-        room.phase_task = asyncio.create_task(phase_clock(room))
+    if before != after:
+        if room.phase_task is not None and not room.phase_task.done():
+            room.phase_task.cancel()
+        room.phase_task = asyncio.create_task(phase_clock(room)) if room.table.deadline() is not None else None
     if public:
         room.publish()
     else:
@@ -237,7 +253,7 @@ async def watch(socket: WebSocket, code: str):
         room = get_room(code)
         hello = await asyncio.wait_for(socket.receive_json(), timeout=5)
         seat = find_seat(room, hello.get("token")) if isinstance(hello, dict) else None
-        if seat is None or len(room.sinks) >= 20 or sum(s == seat for s in room.sinks.values()) >= 5:
+        if seat is None or len(room.sinks) >= room.table.capacity * 5 or sum(s == seat for s in room.sinks.values()) >= 5:
             await socket.close(code=1008)
             return
     except (HTTPException, TimeoutError, ValueError):

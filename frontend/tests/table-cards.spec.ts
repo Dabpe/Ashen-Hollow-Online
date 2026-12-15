@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {expect, test, devices, type Page} from "@playwright/test";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button",{name,exact:true});
@@ -35,15 +36,16 @@ test("four-seat table cards: protections, move Cat, remove Cat, Night and second
       await expect(pages[i].getByText(`Your seat: ${names[i]}`,{exact:true})).toBeVisible();
     }
     const publicSeat = (page: Page, i: number) => page.getByTestId(`seat-${i}`);
-    await handoff(alder,"Start first Dawn");
+    await handoff(alder,"Start character selection");
+    await enterDawn(pages);
     await button(rowan,"Place by Fern").click();
     await button(rowan,"Lock Black Cat placement").click();
     await expect(title(fern,"Your turn")).toBeVisible({timeout:9000});
 
     await play(fern,"Asylum","Alder");
     await play(fern,"Piety","Alder");
-    await expect(publicSeat(bramble,0).getByText("Asylum",{exact:true})).toBeVisible();
-    await expect(publicSeat(bramble,0).getByText("Piety",{exact:true})).toBeVisible();
+    await expect(publicSeat(bramble,0).getByRole("button",{name:"Asylum",exact:true})).toBeVisible();
+    await expect(publicSeat(bramble,0).getByRole("button",{name:"Piety",exact:true})).toBeVisible();
     await handoff(fern,"End turn");
 
     await expect(title(rowan,"Your turn")).toBeVisible();
@@ -58,10 +60,10 @@ test("four-seat table cards: protections, move Cat, remove Cat, Night and second
     await expect(button(rowan,"Move to Rowan")).toHaveCount(0);
     await button(rowan,"Move to Bramble").click();
     await expect(rowan.getByText("Preview: move Black Cat from Fern to Bramble.",{exact:true})).toBeVisible();
-    await expect(publicSeat(alder,1).getByText("Black Cat",{exact:true})).toBeVisible();
+    await expect(publicSeat(alder,1).getByRole("button",{name:"Black Cat",exact:true})).toBeVisible();
     await button(rowan,"Confirm play").click();
     for(const page of pages)
-      await expect(publicSeat(page,3).getByText("Black Cat",{exact:true})).toBeVisible();
+      await expect(publicSeat(page,3).getByRole("button",{name:"Black Cat",exact:true})).toBeVisible();
     await handoff(rowan,"End turn");
 
     await expect(title(bramble,"Your turn")).toBeVisible();
@@ -82,8 +84,8 @@ test("four-seat table cards: protections, move Cat, remove Cat, Night and second
     await button(alder,"Discard Black Cat").click();
     await button(alder,"Confirm play").click();
     for(const page of pages) {
-      await expect(publicSeat(page,3).getByText("Black Cat",{exact:true})).toHaveCount(0);
-      await expect(publicSeat(page,0).getByText("Asylum",{exact:true})).toBeVisible();
+      await expect(publicSeat(page,3).getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
+      await expect(publicSeat(page,0).getByRole("button",{name:"Asylum",exact:true})).toBeVisible();
     }
     await handoff(alder,"End turn");
 

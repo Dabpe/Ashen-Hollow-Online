@@ -6,8 +6,8 @@ TABLE_CARD_NAMES = ("Alder", "Fern", "Rowan", "Bramble")
 start_opening = Table.start_opening
 
 
-def start_with_browser_fixture(self, deadline_ms, mode="opening"):
-    start_opening(self, deadline_ms, mode)
+def start_with_browser_fixture(self, deadline_ms, mode="opening", **kw):
+    start_opening(self, deadline_ms, mode, **kw)
     if mode == "match" and tuple(seat.name for seat in self.seats) == ("Reed", "Fern", "Rowan", "Bramble"):
         # Production game logic, with a predictable Day round and no early interruption.
         for i, seat in enumerate(self.seats):
@@ -37,6 +37,15 @@ def start_with_browser_fixture(self, deadline_ms, mode="opening"):
         self.seats[3].tryals[0] = "Witch"
         self.seats[2].tryals[0] = "Constable"
         self.deck = [NIGHT_CARD] + [(f"discard-draw-{i}", "alibi") for i in range(10)]
+        return
+    if mode == "match" and tuple(seat.name for seat in self.seats) == ("Reed", "Juniper", "Alder", "Willow"):
+        for i, seat in enumerate(self.seats):
+            seat.tryals = ["Not a Witch"] * 5
+            seat.witch_aligned = i == 3
+            kinds = ("matchmaker", "alibi", "evidence") if i == 0 else ("evidence", "alibi", "accusation")
+            seat.hand = [(f"links-test-{i}-{j}", kind) for j, kind in enumerate(kinds)]
+        self.seats[3].tryals[0] = "Witch"
+        self.seats[2].tryals[0] = "Constable"
         return
     if mode != "match" or tuple(seat.name for seat in self.seats) != TABLE_CARD_NAMES:
         return

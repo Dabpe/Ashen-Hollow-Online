@@ -48,7 +48,7 @@ def main():
             if file.is_file() and not file.is_symlink():
                 kit.write(file, (PREFIX / "frontend/dist" / PurePosixPath(file.relative_to(dist).as_posix())).as_posix())
         kit.writestr((PREFIX / "BUILD.txt").as_posix(),
-                     f"Ashen Hollow Online: Sprint 10 Wi-Fi Playtest\n"
+                     f"Ashen Hollow Online: Shared Table Wi-Fi Playtest\n"
                      f"Source: https://github.com/Dabpe/Ashen-Hollow-Online/tree/{revision}\n")
     with ZipFile(dest) as kit:
         if bad := kit.testzip():
