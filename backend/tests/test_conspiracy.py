@@ -38,6 +38,9 @@ class ConspiracyTests(TestCase):
         self.command(0, "draw")
         self.assertEqual(self.table.phase, "conspiracy_reveal")
         self.assertEqual(self.table.pending_draws, 1)
+        drawn = self.table.snapshot(1)["log"][-1]
+        self.assertEqual((drawn["kind"], drawn["actor"], drawn["cardKind"]), ("draw", 0, "conspiracy"))
+        self.assertNotIn("tryalFace", drawn)
         with self.assertRaises(RuleError):
             self.command(1, "conspiracy_reveal", target=0, slot=2)
         with self.assertRaises(RuleError):
@@ -48,6 +51,8 @@ class ConspiracyTests(TestCase):
         self.assertEqual(self.table.phase, "conspiracy_pass")
         self.assertEqual(self.table.seats[0].accusations, 1)
         self.assertEqual(self.table.snapshot(1)["players"][0]["tryals"][2], "Not a Witch")
+        reveal = next(e for e in reversed(self.table.snapshot(1)["log"]) if e["kind"] == "reveal")
+        self.assertEqual((reveal["target"], reveal["tryalSlot"], reveal["tryalFace"]), (0, 2, "Not a Witch"))
         self.assertNotIn(2, self.table.snapshot(3)["you"]["conspiracy"]["slots"])
         with self.assertRaises(RuleError):
             self.choose(3, 0, 2, now=300)

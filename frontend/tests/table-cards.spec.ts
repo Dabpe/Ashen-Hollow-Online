@@ -21,7 +21,7 @@ async function handoff(page: Page, card: string) {
 test("four-seat table cards: protections, move Cat, remove Cat, Night and second Conspiracy", async ({browser,baseURL}) => {
   test.setTimeout(80000);
   const names = ["Alder", "Fern", "Rowan", "Bramble"];
-  const contexts = await Promise.all(names.map((_,i)=>browser.newContext(i===2 ? {...devices["Pixel 7"],baseURL}:{baseURL})));
+  const contexts = await Promise.all(names.map((_,i)=>browser.newContext(i===2 ? {...devices["Pixel 7"],baseURL,reducedMotion:"reduce"}:{baseURL})));
   try {
     const pages = await Promise.all(contexts.map(c=>c.newPage()));
     const [alder,fern,rowan,bramble] = pages;
@@ -70,8 +70,34 @@ test("four-seat table cards: protections, move Cat, remove Cat, Night and second
     await button(bramble,"Draw 2 and end").click();
     await expect(title(bramble,"The Black Cat calls for a Tryal")).toBeVisible();
     await expect(bramble.getByText("The Black Cat sits with Bramble.",{exact:false})).toBeVisible();
+    await Promise.all(pages.map(async (page,i)=>{
+      await expect(page.getByTestId("conspiracy-fx")).toHaveCount(1);
+      const cat=page.getByTestId("conspiracy-cat");
+      await expect(cat).toHaveAttribute("data-holder","3");
+      await expect(publicSeat(page,3)).toHaveClass(/conspiracy-cat-holder/);
+      const anchor=await publicSeat(page,3).locator(".seat-anchor").boundingBox(), bounds=await cat.boundingBox();
+      expect(anchor && bounds).toBeTruthy();
+      const separation=Math.hypot(anchor!.x+anchor!.width/2-bounds!.x-bounds!.width/2,
+        anchor!.y+anchor!.height/2-bounds!.y-bounds!.height/2);
+      expect(separation).toBeGreaterThan(20);
+      expect(separation).toBeLessThan(135);
+      if(i===2) expect(await cat.locator(".cat-jump").evaluate(el=>getComputedStyle(el).animationName)).toBe("none");
+      const popup=page.getByRole("dialog",{name:"Bramble’s Tryals"});
+      await expect(popup).toBeVisible();
+      await expect(popup.locator('[data-face="up"]')).toContainText("Not a Witch");
+      await expect(popup.locator('[data-face="down"]')).toHaveCount(4);
+      if(i!==3) await expect(popup.getByRole("button",{name:/^Tryal|Reveal to the table/})).toHaveCount(0);
+    }));
+    const centered=await rowan.getByRole("dialog",{name:"Bramble’s Tryals"}).boundingBox();
+    const view=rowan.viewportSize()!;
+    expect(Math.abs(centered!.x + centered!.width/2 - view.width/2)).toBeLessThan(14);
+    expect(Math.abs(centered!.y + centered!.height/2 - view.height/2)).toBeLessThan(14);
+    await expect(button(bramble,"Reveal to the table")).toBeDisabled();
     await button(bramble,"Tryal 1").click();
+    await expect(bramble.getByRole("dialog").locator('[data-face="down"][aria-pressed="true"]')).toHaveCount(1);
+    await expect(rowan.getByRole("dialog").locator('[aria-pressed="true"]')).toHaveCount(0);
     await button(bramble,"Reveal to the table").click();
+    await Promise.all(pages.map(page=>expect(page.getByTestId("public-tryal-flip")).toContainText("Constable")));
     await Promise.all(pages.map(async page=>{
       await expect(title(page,"Take a Tryal from your left")).toBeVisible();
       await button(page,"Tryal 2").click();
@@ -113,6 +139,9 @@ test("four-seat table cards: protections, move Cat, remove Cat, Night and second
       await expect(title(player,"Your turn")).toHaveCount(0);
     }
     await expect(pass).toBeVisible();
+    await expect(alder.getByTestId("conspiracy-fx")).toHaveCount(1);
+    await expect(alder.getByTestId("conspiracy-cat")).toHaveCount(0);
+    await expect(alder.getByRole("dialog")).toHaveCount(0);
     await expect(button(alder,"Reveal to the table")).toHaveCount(0);
     await expect(alder.getByText("Day 2 begins.",{exact:true})).toBeVisible();
   } finally {
