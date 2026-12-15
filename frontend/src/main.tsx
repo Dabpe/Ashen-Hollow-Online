@@ -38,7 +38,7 @@ type Snapshot = {
   tryalTarget: number | null; deadlineMs: number | null;
   outcome: {kind: "saved" | "eliminated" | "quiet"; target: number | null; linkedTarget?: number; text: string} | null;
   you: {seat: number; host: boolean; role: string | null; hand: Card[]; tryals: string[];
-    characterPick: {options: string[]; selected: string | null} | null; roleReady: boolean | null;
+    characterPick: {options: string[]; selected: string | null; round: number} | null; roleReady: boolean | null;
     canDraw: boolean; canEnd: boolean; canPlay: boolean; canReveal: boolean; canPass: boolean;
     night: {kind: "choose" | "protect"; selected: number | null; locked: boolean; targets: number[]; privateDeadlineMs?: number} | null;
     dawn: {selected: number | null; locked: boolean; allies?: number[]} | null;
@@ -567,7 +567,7 @@ function App() {
       enabled: online && !pending, error, renderArt: (id: string) => <Art id={id} />};
     return frame(<><div className="hero panel" aria-hidden="true"><h1>The cast gathers</h1><p>First Dawn is coming.</p></div>
       {table.phase === "character_pick" && table.you.characterPick &&
-        <CharacterPick key={table.code + ":cast"} {...openingProps} match={table.mode === "match"}
+        <CharacterPick key={table.code + ":cast:" + table.you.characterPick.round} {...openingProps} match={table.mode === "match"}
           options={table.you.characterPick.options} locked={table.you.characterPick.selected}
           onPick={character => void run({type:"pick_character",character})}/>}
       {table.phase === "role_reveal" && table.you.role &&

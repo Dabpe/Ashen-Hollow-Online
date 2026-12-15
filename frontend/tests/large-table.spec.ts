@@ -1,5 +1,5 @@
-import {enterDawn} from "./setup-flow";
-import {devices,expect,test} from "@playwright/test";
+import {offers, lockCharacter, readyRole} from "./setup-flow";
+import {devices,expect,test,type Page} from "@playwright/test";
 
 test("twelve independent browsers fill the room and render the approved table",async ({browser,baseURL},info)=>{
   test.setTimeout(65000);
@@ -21,7 +21,33 @@ test("twelve independent browsers fill the room and render the approved table",a
     }
     await expect(host.getByText("12/12 seats",{exact:true})).toBeVisible();
     await host.getByRole("button",{name:"Start character selection"}).click();
-    await enterDawn(pages);
+    const unpicked = new Set(pages);
+    const picked = new Set<string>();
+    for (const count of [7, 4, 1]) {
+      const choosing: Page[] = [];
+      await expect.poll(async () => {
+        const waiting = [...unpicked];
+        const displayed = await Promise.all(waiting.map(p => offers(p).count()));
+        choosing.splice(0, choosing.length, ...waiting.filter((_, i) => displayed[i] === 2));
+        return choosing.length;
+      }).toBe(count);
+      const labels = await Promise.all(choosing.map(p => offers(p).evaluateAll(
+        buttons => buttons.map(b => b.getAttribute("aria-label")!))));
+      const flat = labels.flat();
+      expect(new Set(flat).size).toBe(count * 2);
+      expect(flat.some(label => picked.has(label))).toBeFalsy();
+      if (count === 7) {
+        const waiting = [...unpicked].find(p => !choosing.includes(p))!;
+        await expect(waiting.getByRole("dialog",{name:"Waiting for your character cards"})).toBeVisible();
+        await waiting.reload();
+        await expect(waiting.getByRole("dialog",{name:"Waiting for your character cards"})).toBeVisible();
+      }
+      await Promise.all(choosing.map(p => lockCharacter(p)));
+      choosing.forEach((p, i) => { unpicked.delete(p); picked.add(labels[i][0]); });
+    }
+    expect(picked.size).toBe(12);
+    await Promise.all(pages.map(p => readyRole(p)));
+    await Promise.all(pages.map(p => expect(p.getByRole("heading",{name:"The lanterns are low"})).toBeVisible()));
     const locks=pages.map(p=>p.getByRole("button",{name:"Lock Black Cat placement"}));
     await expect.poll(async()=>(await Promise.all(locks.map(l=>l.isVisible()))).filter(Boolean).length).toBe(2);
     const witch=(await Promise.all(locks.map(l=>l.isVisible()))).indexOf(true);

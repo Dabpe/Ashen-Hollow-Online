@@ -15,6 +15,14 @@ export function CharacterPick({options, locked, seconds, enabled, error, renderA
   options: string[]; locked: string | null; onPick: (character: string) => void; match: boolean;
 }) {
   const [selected, select] = useState<string | null>(null);
+  if (!options.length) return <OpeningDialog variant="character-pick-dialog" label="character-pick-title">
+    <div className="opening-meta"><span>1 of 2 · Private character draw</span><span>{seconds}s</span></div>
+    <h1 id="character-pick-title">{locked ? "Character locked in" : "Waiting for your character cards"}</h1>
+    {locked && <div className="opening-character">{renderArt(locked)}<span>Playing as <strong>{characterPreviews[locked]?.name ?? locked}</strong></span></div>}
+    <p className="opening-wait" role="status">{locked
+      ? "You’re all set. Your secret role comes after everyone picks."
+      : "This table deals in rounds so players don’t get the same choices. Your two cards will appear here when it’s your turn."}</p>
+  </OpeningDialog>;
   return <OpeningDialog variant="character-pick-dialog" label="character-pick-title">
     <div className="opening-meta"><span>1 of 2 · Private character draw</span><span aria-label="Seconds left to pick">{seconds}s</span></div>
     <h1 id="character-pick-title">Choose your character</h1>
