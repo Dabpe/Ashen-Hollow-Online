@@ -26,9 +26,6 @@
 .round-table .private-avatar button{padding:5px;border-radius:11px;background:linear-gradient(110deg,#563724,#b78a53,#613a28);border:1px solid #c19c68;box-shadow:0 3px 0 #45291a}
 .round-table .private-avatar .approved-portrait{width:84px;height:90px;border-radius:6px}
 .round-table .private-spread .hand-cards{flex:1;min-width:0}
-.round-table .card-book ol{padding:0;margin:8px 0;list-style:none}
-.round-table .card-book .guide-row{display:block;padding:6px 0;border-top:1px solid #90aca355}
-.round-table .card-book .guide-row p{margin:2px 0 0}
 @media(max-width:620px){
   .round-table .seated-table .seats[data-large="true"] .seat-portrait{width:36px;height:36px}
   .round-table .seated-table .seats[data-large="true"] .seat .target{font-size:.58rem;min-height:32px}
