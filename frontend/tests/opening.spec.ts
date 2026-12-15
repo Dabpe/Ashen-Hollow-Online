@@ -55,7 +55,7 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     await expect(inspect.getByText(/Having this card makes you Witch-aligned/)).toBeVisible();
     await expect(reference.getByRole("dialog",{name:"My Tryals"})).toHaveCount(0);
     await inspect.getByRole("button",{name:"Close My Tryals"}).tap();
-    await witch!.getByLabel("Choose a player",{exact:true}).selectOption("2");
+    await witch!.getByRole("combobox",{name:"Choose a player",exact:true}).selectOption("2",{timeout:3500});
     await expect(reference.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
     await expect(lock).toBeEnabled();
     await lock.tap();

@@ -17,7 +17,7 @@
 .cat-guide svg { width: 1.6rem; height: 1.6rem; flex: none; color: #dfbeff; }
 .cat-guide > small { color: #e3d0ef; }
 .cat-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .45rem .65rem; margin: .42rem 0; }
-.cat-controls label { display: grid; gap: .24rem; color: inherit; font-size: .83rem; }
+.cat-controls .cat-field { display: grid; gap: .24rem; color: inherit; font-size: .83rem; }
 .cat-controls select { min-height: 44px; min-width: 12rem; max-width: 100%; font-size: 1rem; color-scheme: dark; }
 .cat-controls button { min-height: 44px; }
 .own-tryals-dialog { width: min(42rem, calc(100% - 1.4rem)); max-height: 88dvh; overflow-y: auto; }

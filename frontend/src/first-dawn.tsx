@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DemoIcon } from "./demo-icons";
 
 export function roleHelp(role: string) {
@@ -46,6 +46,7 @@ export function BlackCatGuide({choices, selected, locked, disabled, expired, onS
   choices: {id: number; name: string}[]; selected: number | null; locked: boolean;
   disabled: boolean; expired: boolean; onSelect: (id: number | null) => void; onLock: () => void;
 }) {
+  const selectId = useId();
   const name = choices.find(p => p.id === selected)?.name;
   return <div className="cat-guide">
     <div><DemoIcon kind="black_cat"/><strong>First task: Place the Black Cat</strong></div>
@@ -54,12 +55,12 @@ export function BlackCatGuide({choices, selected, locked, disabled, expired, onS
       <>
         <p>Pick any player, including yourself. That player takes the first turn. Your choice stays off the public table until Dawn.</p>
         <div className="cat-controls">
-          <label>Choose a player
-            <select value={selected ?? ""} disabled={disabled} onChange={e => onSelect(e.target.value === "" ? null : Number(e.target.value))}>
+          <div className="cat-field"><label htmlFor={selectId}>Choose a player</label>
+            <select id={selectId} value={selected ?? ""} disabled={disabled} onChange={e => onSelect(e.target.value === "" ? null : Number(e.target.value))}>
               <option value="">Select a seat…</option>
               {choices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-          </label>
+          </div>
           <button type="button" className="gold" disabled={disabled || selected === null} onClick={onLock}>Lock Black Cat placement</button>
         </div>
         <small>You can also select a portrait on the table. If nobody on your side locks a choice in time, the game picks a seat.</small>
