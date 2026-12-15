@@ -22,6 +22,8 @@ class PublicEvent(TypedDict):
     source: NotRequired[int]
     cardKind: NotRequired[str]
     cardName: NotRequired[str]
+    tryalSlot: NotRequired[int]
+    tryalFace: NotRequired[str]
 
 
 NIGHT_CARD = ("special-night", "night")
@@ -113,7 +115,8 @@ class Table:
     role_ready: set[int] = field(default_factory=set)
 
     def event(self, text: str, *, kind: EventKind = "table", actor: int | None = None,
-              target: int | None = None, source: int | None = None, card: str | None = None) -> None:
+              target: int | None = None, source: int | None = None, card: str | None = None,
+              revealed_tryal: tuple[int, str] | None = None) -> None:
         """Append a confirmed public event, never a private choice or hand card ID."""
         self.revision += 1
         public: PublicEvent = {"id": self.revision, "text": text, "kind": kind, "day": self.day_number}
@@ -125,6 +128,10 @@ class Table:
             public["source"] = source
         if kind == "card" and card in CARDS:
             public["cardKind"], public["cardName"] = card, CARDS[card][0]
+        elif kind == "draw" and card == "conspiracy":
+            public["cardKind"], public["cardName"] = "conspiracy", "Conspiracy"
+        if kind == "reveal" and revealed_tryal is not None:
+            public["tryalSlot"], public["tryalFace"] = revealed_tryal
         self.log.append(public)
 
     def add_seat(self, name: str, token: str) -> int:
@@ -553,7 +560,7 @@ class Table:
         target.revealed.add(slot)
         drawer = self.seats[self.interrupted_seat]
         self.event(f"{drawer.name} revealed {target.name}’s Tryal {slot + 1} through the Black Cat: {face}.",
-                   kind="reveal", actor=self.interrupted_seat, target=self.black_cat)
+                   kind="reveal", actor=self.interrupted_seat, target=self.black_cat, revealed_tryal=(slot, face))
         # This reveal is not an accusation threshold: red cards stay unless the player is out.
         if face == "Witch" or len(target.revealed) == len(target.tryals):
             self.eliminate(target_id)
@@ -627,7 +634,8 @@ class Table:
                 self.discard.append(card)
                 self.conspiracy_picks.clear()
                 self.conspiracy_received.clear()
-                self.event(f"{player.name} drew Conspiracy. Their turn is paused.", kind="draw", actor=self.interrupted_seat)
+                self.event(f"{player.name} drew Conspiracy. Their turn is paused.",
+                           kind="draw", actor=self.interrupted_seat, card="conspiracy")
                 if self.black_cat is not None:
                     self.phase, self.deadline_ms = "conspiracy_reveal", now_ms + conspiracy_ms
                 else:
@@ -803,7 +811,7 @@ class Table:
             target_id = self.trial_target
             self.trial_target, self.phase = None, "day"
             self.event(f"{who.name} revealed {target.name}’s Tryal {slot + 1}: {face}. Accusations cleared.",
-                       kind="reveal", actor=seat_id, target=target_id)
+                       kind="reveal", actor=seat_id, target=target_id, revealed_tryal=(slot, face))
             if self.mode in ("opening", "match") and (face == "Witch" or len(target.revealed) == len(target.tryals)):
                 self.eliminate(target_id)
                 self.event(f"{target.name} is out. Their remaining Tryals are revealed.")

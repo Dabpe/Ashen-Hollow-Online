@@ -13,6 +13,8 @@ import { characterPreviews } from "./character-preview";
 import { CharacterPick, RoleReveal } from "./match-opening";
 import { CardBook } from "./card-guide";
 import { guideEntry } from "./guide-catalog";
+import { ConspiracyScene } from "./conspiracy-scene";
+import { PublicTryalDialog, PublicTryalFlip } from "./tryal-reveal";
 
 type Phase = "lobby" | "character_pick" | "role_reveal" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
@@ -25,7 +27,7 @@ type Player = { id: number; name: string; character?: string; bot: boolean; aliv
 type PublicEvent = {
   id: number; text: string; day: number;
   kind: "table" | "turn" | "card" | "draw" | "reveal" | "cat" | "night" | "dawn";
-  actor?: number; target?: number; source?: number; cardKind?: string; cardName?: string;
+  actor?: number; target?: number; source?: number; cardKind?: string; cardName?: string; tryalSlot?: number; tryalFace?: string;
 };
 type Snapshot = {
   code: string; capacity?: number; phase: Phase; revision: number; active: number | null;
@@ -280,6 +282,7 @@ function App() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const locked = useRef(false);
+  const forestStage = useRef<HTMLDivElement>(null);
   const decisionTouch = useRef<{id: number; el: HTMLButtonElement; x: number; y: number} | null>(null);
   const [online, setOnline] = useState(false);
   const [mode, setMode] = useState<Mode>("match");
@@ -295,6 +298,8 @@ function App() {
   const [pickedSource, setPickedSource] = useState<number | null>(null);
   const [pickedTableCard, setPickedTableCard] = useState<string | null>(null);
   const [pickedSlot, setPickedSlot] = useState<number | null>(null);
+  const [tryalDelayed, setTryalDelayed] = useState<string | null>(null);
+  const [tryalDismissed, setTryalDismissed] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
   const [shownInvite, setShownInvite] = useState<string | null>(null);
@@ -460,6 +465,14 @@ function App() {
     return () => clearInterval(tick);
   }, [table?.deadlineMs]);
   useEffect(() => { resetPreview(); setInspectedCard(null); }, [table?.phase, table?.code, table?.active]);
+  useEffect(() => {
+    if (table?.phase !== "conspiracy_reveal") return;
+    const id = `${table.code}:${table.blackCat}:${table.deadlineMs}`;
+    // Let the Cat land before opening the public cards. Reduced-motion users see them immediately.
+    const ms = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 850;
+    const timer = window.setTimeout(() => setTryalDelayed(id), ms);
+    return () => clearTimeout(timer);
+  }, [table?.code, table?.phase, table?.blackCat, table?.deadlineMs]);
 
   async function entry(mode: "host" | "join") {
     if (locked.current) return;
@@ -593,6 +606,19 @@ function App() {
   const conspiracy = table.you.conspiracy;
   const catReveal = table.phase === "conspiracy_reveal";
   const cardPass = table.phase === "conspiracy_pass";
+  const conspiracyDraw = (catReveal || cardPass) ? [...table.log].reverse().find(e =>
+    e.kind === "draw" && e.cardKind === "conspiracy") : undefined;
+  const conspiracyDrawer = table.players.find(p => p.id === conspiracyDraw?.actor);
+  const publicCatHolder = catReveal ? table.blackCat : null;
+  const publicRevealTarget = catReveal ? table.players.find(p => p.id === publicCatHolder) : table.phase === "tryal" ? tryal : undefined;
+  const revealKey = publicRevealTarget ? catReveal ? `${table.code}:${table.blackCat}:${table.deadlineMs}`
+    : `${table.code}:tryal:${table.revision}` : null;
+  const canRevealHere = catReveal ? !!conspiracy : table.you.canReveal;
+  const revealSlots = !canRevealHere ? [] : catReveal ? conspiracy?.slots ?? []
+    : publicRevealTarget?.tryals.flatMap((face,i)=>face === null ? [i] : []) ?? [];
+  const revealSlot = pickedSlot !== null && revealSlots.includes(pickedSlot) ? pickedSlot : null;
+  const lastReveal = [...table.log].reverse().find((e): e is PublicEvent & {target:number;tryalSlot:number;tryalFace:string} =>
+    e.kind === "reveal" && e.target !== undefined && e.tryalSlot !== undefined && e.tryalFace !== undefined);
   const conspiracyTarget = table.players.find(p => p.id === (catReveal ? table.blackCat : conspiracy?.target));
   const chosenConspiracySlot = pickedSlot !== null && conspiracy?.slots.includes(pickedSlot) ? pickedSlot : null;
   const isDawn = table.phase === "dawn";
@@ -757,14 +783,17 @@ function App() {
               onClick={() => void run({type:"continue"})}>Continue to Day {table.mode === "match" ? table.day+1 : 2}</button> : <p>Waiting for the host to continue.</p>)}
             {table.phase === "complete" && <p>Back to daylight. This demo stops here, before a full match or final victory.</p>}
           </div>}
-          <div className="seats forest-clearing" data-light={clearingLight} data-large={seatCount > 4}>
+          <div ref={forestStage} className="seats forest-clearing" data-light={clearingLight} data-large={seatCount > 4}
+            data-conspiracy={!!conspiracyDraw}>
             <div className="forest-scene" aria-hidden="true" />
             <div className="forest-light" aria-hidden="true"><i className="forest-moon"/><i className="forest-lamp left"/><i className="forest-lamp right"/></div>
             {table.phase !== "lobby" && <>
               <div className="playmat" aria-hidden="true">
                 <svg className="felt-inlay" viewBox="0 0 320 150" fill="none"><path d="M105 30q-50 30-50 46t50 45m110-91q50 30 50 46t-50 45M66 43q5 15-10 24-10-17 10-24Zm-15 28q10 21 23 21-5-24-23-21Zm13 29q9 18 31 15-14-14-31-15ZM254 43q-5 15 10 24 10-17-10-24Zm15 28q-10 21-23 21 5-24 23-21Zm-13 29q-9 18-31 15 14-14 31-15Z" stroke="currentColor" strokeWidth="2"/><path d="m160 10 35 65-35 65-35-65 35-65Z" stroke="currentColor"/></svg>
               </div>
-              <div className="clearing-center"><span>{clearingLight === "night" ? "The village sleeps" : "The village gathers"}</span><strong>{clearingLight === "night" ? "Nightfall" : "The Clearing"}</strong></div>
+              <div className="clearing-center"><span>{conspiracyDraw ? (catReveal ? "The Black Cat stirs" : "Tryals change hands")
+                : clearingLight === "night" ? "The village sleeps" : "The village gathers"}</span>
+                <strong>{conspiracyDraw ? "Conspiracy" : clearingLight === "night" ? "Nightfall" : "The Clearing"}</strong></div>
               <div className="table-decks" aria-label="Deck and discard">
                 <div>{table.you.canDraw ? <button className="deck-back draw-trigger" type="button" disabled={pending || !online} aria-label="Draw 2 and end" title="Draw 2 and end your turn" onClick={() => void run({type:"draw"})}><DemoIcon kind="draw_deck"/></button> : <span aria-hidden="true" className="deck-back"><DemoIcon kind="draw_deck"/></span>}<small>{table.mode === "match" || table.mode === "opening" ? `${table.deckCount} in deck` : "Draw deck"}</small></div>
                 {table.discardPile ? <button className="discard-trigger" type="button" aria-haspopup="dialog"
@@ -791,7 +820,7 @@ function App() {
               data-position={pos}
               style={table.phase !== "lobby" ? seatPosition(pos,seatCount) : undefined}
               data-drop-seat={table.phase === "day" ? p.id : undefined}
-              className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${p.id === conspiracyTarget?.id && (catReveal || cardPass) ? "conspiracy-neighbor" : ""} ${gripped && legalDrop(gripped,p.id) ? "drop-ready" : ""}`}>
+              className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${cardPass && p.id === conspiracyTarget?.id ? "conspiracy-neighbor" : ""} ${p.id === publicCatHolder ? "conspiracy-cat-holder" : ""} ${gripped && legalDrop(gripped,p.id) ? "drop-ready" : ""}`}>
               <div className="table-avatar">{table.phase === "lobby" ? <span className="seat-anchor"><Art id={portraitFor(p)} className="seat-portrait" /></span>
                 : <button className="seat-anchor profile-trigger" aria-label={`View profile: ${p.name}`}
                     aria-haspopup="dialog" onClick={() => setProfileSeat(p.id)}><Art id={portraitFor(p)} className="seat-portrait" /></button>}
@@ -824,6 +853,7 @@ function App() {
               </aside>}
               {canTarget(p) && <button className="target" aria-pressed={p.id === pickedSeat} onClick={() => chooseSeat(p.id)} disabled={pending || !online}>{dawn ? "Place by" : n?.kind === "protect" ? "Protect" : scapegoat ? (source ? "Move to" : "Move from") : linking ? (source ? "Link with" : "Link") : "Select"} {p.name}</button>}
             </div> : <div className="seat empty" key={i}>Empty seat</div>;})}
+            {conspiracyDraw && <ConspiracyScene key={`${table.code}:${conspiracyDraw.id}`} stageRef={forestStage} holder={publicCatHolder}/>}
           </div>
           {table.phase !== "lobby" && <PublicFlight room={table.code} events={table.log} online={online} viewerSeat={table.you.seat}
             drawFace={kind => <CardArt kind={kind} className="flight-art"/>} />}
@@ -859,34 +889,33 @@ function App() {
             "Watch the card travel to its target. Private choices stay hidden."}</p>}
           {table.phase === "tryal" && tryal && <div className="moment">
             <p>{tryal.name} reached the threshold. {table.you.canReveal ? "Choose a face-down Tryal." : "Wait for the active player to choose a Tryal."}</p>
-            {table.you.canReveal && <div className="buttons">
-              {tryal.tryals.map((face, i) => <button key={i} disabled={!!face || pending} aria-pressed={pickedSlot === i} onClick={() => setPickedSlot(i)}>{face || `Tryal ${i+1}`}</button>)}
-              <button className="gold" disabled={pending || !online || pickedSlot === null} onClick={() => pickedSlot !== null && void run({type:"reveal",slot:pickedSlot})}>Reveal selected Tryal</button>
-            </div>}
+            {revealKey && tryalDismissed === revealKey && <button onClick={()=>setTryalDismissed(null)}>Open Tryals</button>}
           </div>}
-          {(catReveal || cardPass) && <section className="moment conspiracy-moment" aria-label="Conspiracy choice">
-            <p className="overline">{catReveal ? "Public reveal" : "Private exchange"}</p>
-            <p>{catReveal
-              ? <>The Black Cat sits with <strong>{conspiracyTarget?.name}</strong>. One of their Tryals will be revealed to the table.</>
-              : <>Everyone who is still in the game takes one face-down Tryal from the next living seat to their left.</>}</p>
+          {catReveal && <section className="moment conspiracy-moment" aria-label="Conspiracy choice">
+            <p className="overline">Public reveal</p>
+            <p>The Black Cat sits with <strong>{publicRevealTarget?.name}</strong>. One of their Tryals will be revealed to the table.</p>
+            <p>{canRevealHere ? "You drew Conspiracy. Choose which Tryal to reveal."
+              : conspiracyDrawer ? `Waiting for ${conspiracyDrawer.name} to choose a Tryal.` : "Waiting for the player who drew Conspiracy."}</p>
+            {revealKey && tryalDismissed === revealKey && <button onClick={()=>setTryalDismissed(null)}>Open Tryals</button>}
+          </section>}
+          {cardPass && <section className="moment conspiracy-moment" aria-label="Conspiracy choice">
+            <p className="overline">Private exchange</p>
+            <p>Everyone who is still in the game takes one face-down Tryal from the next living seat to their left.</p>
             {conspiracy && conspiracyTarget ? conspiracy.selected !== null
               ? <p role="status"><strong>Only you:</strong> Tryal {conspiracy.selected + 1} is locked. The card faces stay hidden until the exchange.</p>
               : <>
-                <p>{catReveal
-                  ? "You drew Conspiracy. Choose which Tryal to reveal."
-                  : <>Your left neighbor is <strong>{conspiracyTarget.name}</strong>. Choose one of their face-down Tryals.</>}</p>
+                <p>Your left neighbor is <strong>{conspiracyTarget.name}</strong>. Choose one of their face-down Tryals.</p>
                 <div className="buttons conspiracy-options" role="group" aria-label="Face-down Tryals">
                   {conspiracy.slots.map(slot => <button key={slot} disabled={pending || !online || seconds === 0}
                     aria-pressed={chosenConspiracySlot === slot} onClick={() => setPickedSlot(slot)}>Tryal {slot + 1}</button>)}
                 </div>
                 <button className="gold" disabled={pending || !online || seconds === 0 || chosenConspiracySlot === null}
                   onClick={() => chosenConspiracySlot !== null && void run({
-                    type: catReveal ? "conspiracy_reveal" : "conspiracy_take",
-                    slot: chosenConspiracySlot, target: conspiracyTarget.id,
-                  })}>{catReveal ? "Reveal to the table" : "Lock my Tryal pick"}</button>
-                <p className="window-note">If time runs out, the table picks a face-down card at random.{cardPass && " All exchanges happen at the bell."}</p>
+                    type:"conspiracy_take",slot:chosenConspiracySlot,target:conspiracyTarget.id,
+                  })}>Lock my Tryal pick</button>
+                <p className="window-note">If time runs out, the table picks a face-down card at random. All exchanges happen at the bell.</p>
               </>
-              : <p>{catReveal ? "Waiting for the player who drew Conspiracy." : "You can watch. Eliminated players do not exchange Tryals."}</p>}
+              : <p>You can watch. Eliminated players do not exchange Tryals.</p>}
           </section>}
           {isNight && <div className="moment night-moment"><span aria-hidden="true">☾</span>
             <p>Secret choices stay private until the bell.</p>
@@ -961,6 +990,16 @@ function App() {
       </div>
       <PublicLog key={table.code} entries={table.log} players={table.players} seatName={me?.name} onLeave={leave} />
     </div>
+    {publicRevealTarget && revealKey && tryalDismissed !== revealKey && (!catReveal || tryalDelayed === revealKey) &&
+      <PublicTryalDialog key={revealKey} fromCat={catReveal} seconds={catReveal ? seconds : undefined} name={publicRevealTarget.name}
+        chooser={catReveal ? conspiracyDrawer?.name : active?.name} cards={publicRevealTarget.tryals}
+        selectable={revealSlots} canChoose={canRevealHere} selected={revealSlot} ready={!pending && online && (!catReveal || seconds > 0)}
+        onPick={setPickedSlot} onClose={()=>setTryalDismissed(revealKey)}
+        onReveal={()=>revealSlot !== null && void run(catReveal
+          ? {type:"conspiracy_reveal",slot:revealSlot,target:publicRevealTarget.id}
+          : {type:"reveal",slot:revealSlot})}/>}
+    <PublicTryalFlip room={table.code} revision={table.revision} event={lastReveal}
+      targetName={table.players.find(p=>p.id===lastReveal?.target)?.name}/>
     {ownTryalsOpen && me?.alive && table.phase !== "lobby" && <OwnTryals key={table.code}
       faces={table.you.tryals} revealed={me.tryals} onClose={() => setOwnTryalsOpen(false)} />}
     {discardOpen && table.discardPile && <DiscardInspector key={table.code} pile={table.discardPile} onClose={() => setDiscardOpen(false)} />}

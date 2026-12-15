@@ -60,6 +60,7 @@ def start_with_browser_fixture(self, deadline_ms, mode="opening", **kw):
         seat.hand = [(f"test-{i}-{n}", kind) for n, kind in enumerate(kinds)]
     self.seats[2].tryals[0] = "Witch"
     self.seats[3].tryals[0] = "Constable"
+    self.seats[3].revealed.add(4)  # A past reveal stays face-up in the shared popup.
     self.deck = [NIGHT_CARD, ("test-draw", "evidence"), CONSPIRACY_CARD]
 
 

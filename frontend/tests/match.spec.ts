@@ -99,7 +99,9 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
         if (await revealHeading.isVisible()) {
           sawConspiracy = true;
           const panel = (which: number) => pages[which].getByRole("region",{name:"Conspiracy choice"});
-          await expect(panel((first+j+1)%4).getByRole("button",{name:"Reveal to the table"})).toHaveCount(0);
+          const spectator=pages[(first+j+1)%4].getByRole("dialog",{name:`${names[first]}’s Tryals`});
+          await expect(spectator).toBeVisible();
+          await expect(spectator.getByRole("button",{name:"Reveal to the table"})).toHaveCount(0);
           await p.getByRole("button",{name:`Tryal ${safeCatSlot+1}`,exact:true}).click();
           await p.getByRole("button",{name:"Reveal to the table",exact:true}).click();
           await Promise.all(pages.map(async (viewer, i) => {
