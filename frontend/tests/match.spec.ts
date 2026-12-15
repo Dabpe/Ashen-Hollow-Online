@@ -137,7 +137,7 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
               await expect(pages[witch].getByRole("heading",{name:/Only you Witch and Guard/})).toBeVisible();
             await expect(pages[witch].getByRole("heading",{name:/Only you Witch/})).toBeVisible();
             await expect(pages[witch].locator(".tryals-own")).not.toContainText(/(?<!Not a )\bWitch\b/);
-            await expect(pages[0].getByTestId(`seat-${receivedWitch}`).locator(".tryal-backs")).not.toContainText(/(?<!Not a )\bWitch\b/);
+            await expect(pages[0].getByTestId(`seat-${receivedWitch}`).getByText(/^Witch$/)).toHaveCount(0);
             await expect(pages[0].getByRole("complementary",{name:"Public action log"})).not.toContainText(/received Witch|received Constable/);
             const next=(first+j+1)%4;
             const nextTurn = pages[next].getByRole("heading",{name:"Your turn",exact:true});

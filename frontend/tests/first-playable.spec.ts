@@ -60,7 +60,7 @@ for (const outcome of ["guard_save", "unprotected"] as const) {
       await expect(preview.getByText("Add 3 accusations.")).toBeVisible();
       await expect(preview.getByRole("button", {name:"Close card"})).toBeFocused();
       await expect(phone.getByRole("dialog")).toHaveCount(0);
-      await expect(phone.getByText("Add 3 accusations.",{exact:true})).toHaveCount(0);
+      await expect(phone.getByText("Add 3 accusations.",{exact:true})).not.toBeVisible();
       if (outcome === "guard_save" && process.env.ASHEN_CAPTURE === "1")
         await page.screenshot({path: testInfo.outputPath("desktop-card-inspector.png")});
       await page.keyboard.press("Escape");

@@ -1,0 +1,89 @@
+@font-face{font-family:AshenDM;src:url('/art/table-fonts/body.ttf');font-display:swap}
+@font-face{font-family:AshenDM;src:url('/art/table-fonts/bold.ttf');font-weight:700;font-display:swap}
+@font-face{font-family:AshenFraunces;src:url('/art/table-fonts/heading.ttf');font-weight:700;font-display:swap}
+.round-table{font-family:AshenDM,system-ui,sans-serif}
+.round-table .brand>div{font-family:AshenFraunces,Georgia,serif}
+.round-table .guide-button{background:#28464c;border:1px solid #aa9b69;color:#ffe19b;border-radius:9px}
+.round-table .guide-button svg{width:19px;height:19px;margin:auto}
+.round-table .seated-table{padding:0;background:none;border:0;box-shadow:none}
+.round-table .seated-table .tabletitle{padding:2px 5px;margin:0 0 4px}
+.round-table .seated-table .seats.forest-clearing{position:relative;display:block;height:clamp(470px,57vh,630px);padding:0;border:1px solid #739990;border-radius:17px 17px 8px 8px;background:#386859}
+.round-table .seated-table .forest-scene{background-position:center 50%}
+.round-table .seated-table .forest-light{box-shadow:inset 0 0 82px #142b3b77}
+.round-table .seated-table .playmat{position:absolute;left:50%;top:50%;width:83%;height:78%;translate:-50% -50%;margin:0;border-radius:50%;border:3px solid #c3bc80;background:radial-gradient(ellipse at 46% 38%,#3a7a73,#275d58 61%,#1b4845);box-shadow:0 0 0 6px #24484a,0 0 0 8px #9aae8e,0 13px 0 7px #214143,0 18px 15px 10px #182e34b9,inset 0 0 0 5px #b8ddba38}
+.round-table .seated-table .playmat::before,.round-table .seated-table .playmat::after{content:"";position:absolute;inset:5%;border-radius:inherit;border:1px solid #bedcc54c}
+.round-table .seated-table .playmat::after{inset:8%;border-style:dashed;border-color:#a3cfbd44}
+.round-table .at-night .playmat,.round-table.at-night .seated-table .playmat{background:radial-gradient(ellipse at 47% 33%,#3d647d,#25445f 61%,#182f4f);border-color:#9eabbd;box-shadow:0 0 0 6px #213b52,0 0 0 8px #7892a8,0 13px 0 7px #1a3348}
+.round-table .felt-inlay{position:absolute;top:50%;left:50%;width:45%;height:63%;translate:-50% -50%;color:#cfe3c29a;opacity:.35}
+.round-table .clearing-center{position:absolute;left:50%;top:42%;translate:-50% -50%;color:#ffedba;text-align:center;pointer-events:none;width:max-content;max-width:48%}
+.round-table .clearing-center span{display:block;color:#d6ede2;text-transform:uppercase;letter-spacing:.17em;font-size:.56rem;font-weight:700}
+.round-table .clearing-center strong{font:700 clamp(25px,3.4vw,46px)/1 AshenFraunces,Georgia,serif;text-shadow:0 2px 3px #102b40}
+.round-table .seated-table .table-decks{position:absolute;top:57%;left:50%;translate:-50% -50%;background:none;gap:16px}
+.round-table .table-decks small{color:#e7f3dc}
+.round-table .table-decks .deck-back,.round-table .table-decks .deck-discard{width:36px;height:47px;border-color:#ead698;background:linear-gradient(145deg,#2c5f64,#17394d);color:#f8dda5}
+.round-table .table-decks .deck-discard{border-style:dashed;border-color:#c5dfce;background:#183d4b}
+.round-table .table-decks svg{width:17px;height:20px}
+.round-table .seated-table .forest-clearing .seat[data-position]{position:absolute;left:var(--sx);top:var(--sy);translate:-50% -50%;display:grid;justify-items:center;align-content:center;width:min(98px,21%);max-width:none;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;color:#f2fffc;gap:2px;z-index:2}
+.round-table .seated-table .forest-clearing .seat[data-position]:hover,.round-table .seated-table .forest-clearing .seat[data-position]:focus-within{z-index:8}
+.round-table .seated-table .seat .seat-portrait,.round-table .seated-table .seats[data-large=true] .seat .seat-portrait{width:57px;height:57px;margin:0;padding:2px;border:2px solid #a8d2be;background:#173d44;box-shadow:0 3px 0 #102c36,0 6px 12px #0f29347f}
+.round-table .seated-table .seat.active .seat-portrait{border-color:#ffe399;box-shadow:0 0 0 3px #f7d99555,0 0 15px #ffdd6888}
+.round-table .seated-table .seat.selected .seat-portrait,.round-table .seated-table .seat.drop-ready .seat-portrait{border-color:#b6ffcb;box-shadow:0 0 0 3px #a3f8c36b,0 0 16px #99ffb48f}
+.round-table .seated-table .seat>strong.seat-name{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 .74rem/1.1 AshenDM,system-ui,sans-serif;padding:3px 6px;border:1px solid #739b98;border-radius:6px;background:#173340;color:#effbf8}
+.round-table .seat-name em{font-size:.56rem;color:#ffdf8d;font-style:normal}
+.round-table .seated-table .seat.active>strong.seat-name{background:#fee39a;color:#292d2b}.round-table .seat.active .seat-name em{color:#514233}
+.round-table .seat .tryal-tally{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;font-size:.60rem;color:#e9fcf1;text-shadow:0 1px 2px #0f252d;background:#173240;padding:1px 4px;border-radius:8px;border:1px solid #92b7a580}
+.round-table .tally-sep{opacity:.65}
+.round-table .acc-badge{background:#203b49;border-color:#acbbb4}
+.round-table .acc-badge:not([aria-label="0 accusations"]){background:#874b50;border-color:#ffbf95}
+.round-table .role-badge svg{width:13px;height:13px}
+.round-table .table-cards{display:flex;gap:4px;margin:0;padding:0;justify-content:center}
+.round-table .seat .table-cards .table-card{position:relative;padding:0;background:none;margin:0}
+.round-table .effect-chip{position:relative;display:grid;place-items:center;width:28px;height:28px;background:none;border:0;color:#c3e4ff}
+.round-table .effect-chip::before{content:"";position:absolute;inset:3px;border:1px solid #9ebce8;border-radius:7px;background:#325078;z-index:-1}
+.round-table .effect-chip[data-effect=black_cat]{color:#f0c8ff}.round-table .effect-chip[data-effect=black_cat]::before{background:#493766;border-color:#d5a0f2}
+.round-table .effect-chip[data-effect=matchmaker],.round-table .effect-chip[data-effect=stocks]{color:#bbf8da}.round-table .effect-chip[data-effect=matchmaker]::before,.round-table .effect-chip[data-effect=stocks]::before{background:#25594f;border-color:#a7d6bc}
+.round-table .effect-chip svg{width:13px;height:13px}
+.round-table .stocks-count>small{position:absolute;right:-4px;bottom:-2px;color:#fff6d7;padding:0 2px;border-radius:4px;background:#203831;pointer-events:none}
+.round-table .hand{background:radial-gradient(ellipse at 50% 0%,#274b4a,#142d3a 85%);border:1px solid #4b7576;border-top:0;margin-top:2px}
+.round-table .hand h2,.round-table .log h2{font:700 1.12rem/1.06 AshenFraunces,Georgia,serif;color:#fff5d4}
+.round-table .hand h2 span{font-family:AshenDM,system-ui,sans-serif}
+.round-table .private-avatar .wood-avatar-frame{position:relative;padding:0;margin-left:7px}
+.round-table .private-avatar .wood-portrait{padding:5px;background:linear-gradient(122deg,#99663e,#d4a17a 40%,#6e412a 73%,#b17d4d);box-shadow:0 2px 0 #3e2721,inset 0 0 0 2px #5b3523}
+.round-table .private-avatar .own-skill{left:-9px;bottom:-4px;background:#2e453f;width:25px;height:25px;padding:0;box-shadow:0 2px 3px #142336;border:1px solid #d4b17b}
+.round-table .own-skill svg{width:15px;height:15px}
+.round-table .detail-tip{position:absolute;z-index:20;bottom:calc(100% + 6px);left:50%;translate:-50% 0;width:max-content;max-width:185px;padding:5px 7px;border:1px solid #71938e;border-radius:6px;color:#eef8eb;background:#163541;box-shadow:0 4px 12px #0a2231aa;display:none;text-align:left;pointer-events:none;font:400 .68rem/1.22 AshenDM,system-ui,sans-serif;white-space:normal}
+.round-table .detail-tip b,.round-table .detail-tip span{display:block}.round-table .detail-tip b{color:#ffe19b;margin-bottom:2px}
+.round-table :is(.role-badge,.effect-chip,.hand-cards .card):is(:hover,:focus)>.detail-tip{display:block}
+.round-table .private-avatar .detail-tip{left:0;translate:0}
+.round-table .seat .target{font-size:.62rem;min-height:25px;padding:2px 4px}
+.round-table .log{background:linear-gradient(145deg,#173544,#152a38);border-color:#41626e}
+.round-table .log .feed-description{font-size:.7rem;color:#bdd4d3}
+.round-table .log .event-log li,.round-table .log li{background:none;box-shadow:none;border-inline:none;border-top:1px solid #4b626a;border-radius:0}
+@media(max-width:760px){
+ .round-table .seated-table .seats.forest-clearing{height:clamp(390px,calc(100svh - 230px),540px);border-radius:13px 13px 8px 8px}
+ .round-table .seated-table .forest-clearing .seat[data-position]{left:var(--smx);top:var(--smy);width:58px;max-width:17%}
+ .round-table .seated-table .seat .seat-portrait,.round-table .seated-table .seats[data-large=true] .seat .seat-portrait{width:39px;height:39px}
+ .round-table .seat .role-badge,.round-table .seat .acc-badge{width:17px;height:17px}
+ .round-table .seat .role-badge{left:-5px}.round-table .seat .acc-badge{right:-5px}
+ .round-table .seat .role-badge svg{width:10px;height:10px}
+ .round-table .seated-table .seat>strong.seat-name{font-size:.58rem;padding:2px 3px}
+ .round-table .seat .tryal-tally{font-size:.51rem;gap:2px;padding:1px 2px}
+ .round-table .seat .turn-seat-tag,.round-table .seat .seat-result{font-size:.48rem;line-height:1.1;max-width:100%;padding:1px 2px}
+ .round-table .clearing-center strong{font-size:25px}
+ .round-table .table-decks .deck-back,.round-table .table-decks .deck-discard{width:28px;height:38px}
+ .round-table .table-decks .draw-trigger{min-height:38px}
+ .round-table .table-cards{gap:0;flex-wrap:wrap}
+ .round-table .effect-chip{width:24px;height:23px;min-width:0;min-height:0}
+ .round-table .effect-chip svg{width:11px;height:11px}
+ .round-table .seat .detail-tip{display:none!important}
+ .round-table .hand .hand-hint{font-size:.68rem}
+}
+.round-table .effect-chip{isolation:isolate}
+.round-table .private-avatar .wood-portrait{position:relative}
+.round-table .wood-portrait .wood-detail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.round-table .feed-meta>span{display:flex;align-items:center;gap:5px}
+.round-table .feed-meta .feed-portrait{width:21px;height:21px;flex:none}
+.round-table .feed-filters>button{padding:4px 7px;min-height:29px;border-radius:7px;font-size:.66rem}
+/* Strip the legacy rectangular card only from the active tabletop; lobby seats stay as cards. */
+.round-table .seated-table .forest-clearing .seat[data-position]:is(.seat,.active,.selected,.out){background:transparent!important;box-shadow:none!important;border:0!important}
+.round-table .seated-table .seat.out .seat-portrait{filter:grayscale(.8);opacity:.72}
