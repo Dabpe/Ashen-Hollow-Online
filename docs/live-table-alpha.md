@@ -5,12 +5,15 @@ invitation in a separate browser session for each player. Starting a real
 match requires all reserved seats. The four-seat scripted training round is
 still available. The opening is a separate shorter mode.
 
-- Each player gets two different random character cards in private. Offers
-  can overlap across seats. Everyone locks one card, or the server picks
-  from the player's own two cards at the 45-second limit. Chosen portraits
-  become public after selection, but roles are assigned separately and
-  shown only to their owners. First Dawn begins when everyone acknowledges
-  their role or after 25 seconds. It still has its own full 40-second clock.
+- Each player gets two different random character cards in private. The
+  15-character cast is dealt in one round for 4–7 players or in rounds with
+  randomized seat priority for 8–12. No two players can choose the same
+  character at the same time, and locked characters are never offered again.
+  Only unpicked cards return to the pool. Each round has a 45-second limit;
+  the server picks from the player's own pair if they time out. Portraits
+  become public after everyone picks. Roles are assigned separately and shown
+  only to their owners. First Dawn starts when all are ready or after 25
+  seconds, then has its own full 40-second clock.
 - The authoritative server deals the Tryal distribution for the configured
   room size. At 6–12 players the two starting Witch Tryals are dealt to
   different seats. The Witches share only their side’s lock-in privately.

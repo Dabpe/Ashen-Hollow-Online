@@ -112,6 +112,8 @@ class Table:
     accepted: dict[tuple[int, str], None] = field(default_factory=dict)
     character_offers: list[list[str]] = field(default_factory=list)
     character_picks: dict[int, str] = field(default_factory=dict)
+    character_order: list[int] = field(default_factory=list)
+    character_round: int = 0
     role_ready: set[int] = field(default_factory=set)
 
     def event(self, text: str, *, kind: EventKind = "table", actor: int | None = None,
@@ -168,19 +170,40 @@ class Table:
     def begin_character_pick(self, deadline_ms: int, mode: Mode) -> None:
         if len(self.seats) != self.capacity:
             raise RuleError(f"This room needs {self.capacity} human players before it can start.")
-        self.mode, self.phase, self.deadline_ms = mode, "character_pick", deadline_ms
-        self.character_offers = [RNG.sample(CHARACTERS, 2) for _ in self.seats]
-        self.event("The cast gathers. Each player chooses from two character cards.")
+        self.mode, self.phase = mode, "character_pick"
+        self.character_order = RNG.sample(range(len(self.seats)), len(self.seats))
+        self.deal_character_round(deadline_ms)
 
-    def finish_character_pick(self, deadline_ms: int) -> None:
+    def deal_character_round(self, deadline_ms: int) -> None:
+        available = [kind for kind in CHARACTERS if kind not in self.character_picks.values()]
+        waiting = [i for i in self.character_order if i not in self.character_picks]
+        count = min(len(waiting), len(available) // 2)
+        assert count > 0
+        cards = RNG.sample(available, count * 2)
+        self.character_offers = [[] for _ in self.seats]
+        for offset, seat_id in enumerate(waiting[:count]):
+            self.character_offers[seat_id] = cards[2 * offset:2 * offset + 2]
+        self.character_round += 1
+        self.deadline_ms = deadline_ms
+        self.event("The cast gathers. Each player chooses from two character cards." if self.character_round == 1
+                   else "The next character cards are dealt.")
+
+    def finish_character_round(self, next_pick_deadline_ms: int, role_deadline_ms: int) -> None:
         if self.phase != "character_pick":
             return
         assert self.mode in ("opening", "match")
+        for i, offer in enumerate(self.character_offers):
+            if offer and i not in self.character_picks:
+                self.character_picks[i] = RNG.choice(offer)
+        if len(self.character_picks) < len(self.seats):
+            self.deal_character_round(next_pick_deadline_ms)
+            return
         for i, seat in enumerate(self.seats):
-            seat.character = self.character_picks[i] if i in self.character_picks else RNG.choice(self.character_offers[i])
+            seat.character = self.character_picks[i]
         self.character_offers.clear()
         self.character_picks.clear()
-        self.start_opening(deadline_ms, self.mode, phase="role_reveal")
+        self.character_order.clear()
+        self.start_opening(role_deadline_ms, self.mode, phase="role_reveal")
 
     def finish_role_reveal(self, deadline_ms: int) -> None:
         if self.phase != "role_reveal":
@@ -779,12 +802,14 @@ class Table:
         elif action.type == "pick_character" and self.phase == "character_pick":
             if seat_id in self.character_picks:
                 raise RuleError("Your character choice is already locked.")
+            if not self.character_offers[seat_id]:
+                raise RuleError("Your character cards have not been dealt yet.")
             if action.character not in self.character_offers[seat_id]:
                 raise RuleError("Choose one of the two character cards you were offered.")
             self.character_picks[seat_id] = action.character
-            public = len(self.character_picks) == len(self.seats)
+            public = all(not offer or i in self.character_picks for i, offer in enumerate(self.character_offers))
             if public:
-                self.finish_character_pick(now_ms + role_ms)
+                self.finish_character_round(now_ms + character_ms, now_ms + role_ms)
         elif action.type == "ready_role" and self.phase == "role_reveal":
             self.role_ready.add(seat_id)
             public = len(self.role_ready) == len(self.seats)
@@ -981,7 +1006,8 @@ class Table:
             "you": {
                 "seat": seat_id, "host": seat_id == 0,
                 "role": self.role_for(seat_id) if self.phase not in ("lobby", "character_pick") and own.alive else None,
-                "characterPick": {"options": self.character_offers[seat_id][:], "selected": self.character_picks.get(seat_id)}
+                "characterPick": {"options": self.character_offers[seat_id][:],
+                                  "selected": self.character_picks.get(seat_id), "round": self.character_round}
                                  if self.phase == "character_pick" else None,
                 "roleReady": seat_id in self.role_ready if self.phase == "role_reveal" else None,
                 "tryals": own.tryals[:] if own.alive else [],

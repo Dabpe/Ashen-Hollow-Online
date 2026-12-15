@@ -134,7 +134,8 @@ async def phase_clock(room: Room) -> None:
         if table.deadline() != due or now_ms() < due:
             continue
         if table.phase == "character_pick":
-            table.finish_character_pick(now_ms() + ROLE_MS)
+            now = now_ms()
+            table.finish_character_round(now + CHARACTER_MS, now + ROLE_MS)
             room.publish()
         elif table.phase == "role_reveal":
             table.finish_role_reveal(now_ms() + DAWN_MS)
