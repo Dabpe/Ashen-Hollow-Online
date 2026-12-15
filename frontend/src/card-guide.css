@@ -1,0 +1,59 @@
+.round-table .field-guide {
+  box-sizing:border-box; width:min(488px,calc(100vw - 24px)); max-width:none;
+  max-height:88dvh; margin:auto 18px auto auto; padding:0; overflow:hidden;
+  background:#143444; color:#e5f4f6; border:1px solid #6e9299; border-radius:15px;
+  box-shadow:0 16px 42px #07192396;
+}
+.round-table .field-guide::backdrop {background:#051e3888;}
+.round-table .field-guide-panel {display:flex; flex-direction:column; max-height:88dvh; min-height:0;}
+.round-table .field-guide-top {
+  flex:none; display:grid; gap:5px; height:auto; padding:11px 11px 10px; border:0;
+  border-bottom:1px solid #648788; background:#1b4352;
+}
+.round-table .field-guide-heading {display:flex; justify-content:space-between; align-items:center; gap:12px;}
+.round-table .field-guide-heading small {color:#9ddacd; font-size:.66rem; letter-spacing:.16em; font-weight:800;}
+.round-table .field-guide-heading h2 {margin:2px 0 0; color:#fff0c9; font-size:clamp(1.55rem,4vw,1.85rem); line-height:1.05;}
+.round-table .field-guide-heading button {min-width:44px; min-height:40px; padding:5px 10px;}
+.round-table .field-guide-intro {margin:4px 0 2px; color:#cce8eb; font-size:.72rem; line-height:1.32;}
+.round-table .field-guide-top label {color:#edf9f7; font-size:.74rem; font-weight:750; margin:1px 0 0;}
+.round-table .field-guide-top input {
+  width:100%; box-sizing:border-box; min-height:39px; margin:0;
+  padding:5px 9px; border:1px solid #86aca9; border-radius:8px;
+  background:#102f42; color:#f3fafa; font-size:1rem;
+}
+.round-table .field-guide-top input::placeholder {font-size:.78rem; color:#b4d4d9;}
+.round-table .field-guide-filters {display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;}
+.round-table .field-guide-filters button {
+  min-height:35px; border:1px solid #73969b; border-radius:99px; padding:4px 9px;
+  background:#214452; color:#e2f3f2; font-size:.73rem; font-weight:800;
+}
+.round-table .field-guide-filters button[aria-pressed=true] {background:#ffe1a0; border-color:#ffe1a0; color:#223744;}
+.round-table .field-guide-filters button[aria-pressed=true]:not(:focus-visible) {outline:none;}
+.round-table .field-guide-results {
+  overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:8px 10px 12px; scrollbar-color:#67868e #173543;
+}
+.round-table .field-guide-count {margin:0 0 6px; color:#b5dddf; font-size:.72rem;}
+.round-table .field-guide-item {
+  display:grid; grid-template-columns:48px minmax(0,1fr); align-items:start; gap:8px;
+  margin:0 0 6px; padding:8px; border:1px solid #4f7888; border-radius:9px; background:#1a3d51;
+}
+.round-table .field-guide-item[data-family=red] {border-color:#a5707b;}
+.round-table .field-guide-item[data-family=blue] {border-color:#6098b0;}
+.round-table .field-guide-item[data-family=green] {border-color:#79a083;}
+.round-table .field-guide-art {
+  box-sizing:border-box; width:48px; height:48px; object-fit:cover; border:1px solid #91a9a5;
+  border-radius:6px; background:#273e5b;
+}
+.round-table .field-guide-item h3 {margin:0; color:#ffeecc; font:800 .96rem/1.12 var(--sans, system-ui),sans-serif;}
+.round-table .field-guide-tag {display:block; color:#c8e4e1; margin:2px 0; font-size:.67rem; line-height:1.3; font-weight:750;}
+.round-table .field-guide-status {display:inline-block; margin-left:5px; padding:1px 4px; border-radius:4px; background:#51465c; color:#fae6ff; font-weight:750;}
+.round-table .field-guide-status.active {background:#345450; color:#e3f3c9;}
+.round-table .field-guide-item p,.round-table .field-guide-context {margin:0; color:#ecf7f7; font-size:.8rem; line-height:1.35;}
+.round-table .field-guide-context {padding:5px 0 8px;}
+.round-table .field-guide-single {margin:auto; width:min(430px,calc(100vw - 24px));}
+.round-table .field-guide :focus-visible {outline:2px solid #ffe4a6; outline-offset:-2px;}
+@media(max-width:760px){
+  .round-table .field-guide {width:min(100%,520px); max-height:86dvh; margin:auto auto 0; border-radius:16px 16px 0 0;}
+  .round-table .field-guide-panel {max-height:86dvh;}
+  .round-table .field-guide-single {margin:auto; width:min(430px,calc(100vw - 20px)); border-radius:15px;}
+}

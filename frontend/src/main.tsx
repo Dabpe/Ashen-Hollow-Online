@@ -11,6 +11,8 @@ import { DemoIcon } from "./demo-icons";
 import { GripCard, PublicFlight } from "./card-motion";
 import { characterPreviews } from "./character-preview";
 import { CharacterPick, RoleReveal } from "./match-opening";
+import { CardBook } from "./card-guide";
+import { guideEntry } from "./guide-catalog";
 
 type Phase = "lobby" | "character_pick" | "role_reveal" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
@@ -138,37 +140,6 @@ const cardGuide: Record<string, {tone: string; label: string; target: string}> =
   matchmaker: {tone:"blue", label:"Blue · Linked players", target:"Choose two different living players other than yourself, then confirm the pair."},
   black_cat: {tone:"blue", label:"Blue · Table marker", target:"Choose another living player when this card can be played."},
 };
-const publicRules = [
-  ["accusation","Accusation","Adds 1 accusation."],["evidence","Evidence","Adds 3 accusations."],
-  ["witness","Witness","Adds 7 accusations."],["alibi","Alibi","Removes up to 3 accusation points."],
-  ["piety","Piety","Blocks Red cards played directly on this seat."],["asylum","Asylum","Protects its holder from the Night attack."],
-  ["stocks","Stocks","Each copy skips one of the holder’s turns, then is discarded."],
-  ["curse","Curse","Discards one Blue card in front of another player."],
-  ["scapegoat","Scapegoat","Moves the face-up Playing cards between two other players."],
-  ["black_cat","Black Cat","Its holder acts first. Conspiracy reveals one of the holder’s Tryals."],
-  ["conspiracy","Conspiracy","Resolve Black Cat, then each living player takes a hidden Tryal from the next living seat."],
-  ["matchmaker","Matchmaker","Links two living seats. A successful direct Night elimination also eliminates the linked partner."],
-  ["night","Night","Private Witch and Guard choices come before Confession and the public Dawn result."],
-  ["town","Not a Witch","A Tryal with no hidden power. One revealed card does not tell you what the other cards are."],
-  ["witch","Witch","Owning this Tryal makes a player Witch-aligned, even if the card moves later."],
-  ["guard","Constable","The hidden Constable Tryal grants the Guard’s Night protection."]
-] as const;
-function CardBook({focus, context, onClose}: {focus?: string;context?: string;onClose: () => void}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [query,setQuery] = useState("");
-  useEffect(() => { ref.current?.showModal(); }, []);
-  const rows = publicRules.filter(([id,name,detail]) => focus ? focus === id : `${name} ${detail}`.toLowerCase().includes(query.trim().toLowerCase()));
-  return <dialog className="discard-inspector card-book" ref={ref} onClose={onClose} aria-labelledby="card-book-title"
-    onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}>
-    <section className="discard-body"><header><h2 id="card-book-title">{focus ? "Card on the table" : "Card guide"}</h2>
-      <button type="button" onClick={() => ref.current?.close()}>Close</button></header>
-      {!focus && <label>Search cards<input value={query} onChange={e=>setQuery(e.target.value)} /></label>}
-      {context && <p>{context}</p>}
-      {rows.length ? <ol>{rows.map(([id,name,detail]) => <li key={id} className="guide-row"><strong>{name}</strong><p>{detail}</p></li>)}</ol> : <p>No matching card.</p>}
-    </section>
-  </dialog>;
-}
-
 function guideFor(card: Card) {
   return cardGuide[card.kind] ?? {tone:"green", label:"Action card", target:"Choose one of the highlighted seats when playing this card."};
 }
@@ -811,7 +782,7 @@ function App() {
               const hiddenCount = (p?.tryals.length ?? 0) - revealedCount;
               const ability = p && powerFor(p);
               const markerButton = (kind: string, label: string, context?: string) => {
-                const detail = publicRules.find(([id]) => id === kind)?.[2] ?? "";
+                const detail = guideEntry(kind)?.effect ?? "";
                 return <button className="effect-chip" data-effect={kind} type="button" aria-label={label}
                   onClick={() => setMarker({seat:i,kind,context})}><DemoIcon kind={kind}/>
                   <span className="detail-tip" role="tooltip"><b>{label}</b><span>{context ?? detail}</span></span></button>;
