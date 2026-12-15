@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {test, expect} from "@playwright/test";
 
 test("two face-up Stocks skip exactly two of Pip’s turns and count down publicly", async ({browser,baseURL})=>{
@@ -16,7 +17,8 @@ test("two face-up Stocks skip exactly two of Pip’s turns and count down public
       await pages[i].getByRole("button",{name:"Join table"}).click();
       await expect(pages[0].getByText(`${names[i]} took a seat.`,{exact:true})).toBeVisible();
     }
-    await pages[0].getByRole("button",{name:"Start first Dawn"}).click();
+    await pages[0].getByRole("button",{name:"Start character selection"}).click();
+    await enterDawn(pages);
     await pages[3].getByRole("button",{name:"Place by Reed",exact:true}).click();
     await pages[3].getByRole("button",{name:"Lock Black Cat placement"}).click();
     await expect(pages[0].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});

@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {devices,expect,test} from "@playwright/test";
 
 test("twelve independent browsers fill the room and render the approved table",async ({browser,baseURL},info)=>{
@@ -19,7 +20,8 @@ test("twelve independent browsers fill the room and render the approved table",a
       await expect(p.getByText(`Your seat: Player ${i+1}`,{exact:true})).toBeVisible();
     }
     await expect(host.getByText("12/12 seats",{exact:true})).toBeVisible();
-    await host.getByRole("button",{name:"Start first Dawn"}).click();
+    await host.getByRole("button",{name:"Start character selection"}).click();
+    await enterDawn(pages);
     const locks=pages.map(p=>p.getByRole("button",{name:"Lock Black Cat placement"}));
     await expect.poll(async()=>(await Promise.all(locks.map(l=>l.isVisible()))).filter(Boolean).length).toBe(2);
     const witch=(await Promise.all(locks.map(l=>l.isVisible()))).indexOf(true);

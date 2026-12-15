@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {test, expect, devices, type Locator, type Page} from "@playwright/test";
 
 async function midpoint(target: Locator) {
@@ -34,7 +35,8 @@ test("four separate seats see only the confirmed card and finish a Day round",as
       await pages[i].getByRole("button",{name:"Join table",exact:true}).click();
       await expect(pages[i].getByText("Connected",{exact:true})).toBeVisible();
     }
-    await owner.getByRole("button",{name:"Start first Dawn"}).click();
+    await owner.getByRole("button",{name:"Start character selection"}).click();
+    await enterDawn(pages);
     await pages[3].getByRole("button",{name:"Place by Reed",exact:true}).click();
     await pages[3].getByRole("button",{name:"Lock Black Cat placement",exact:true}).click();
     await expect(owner.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:12000});

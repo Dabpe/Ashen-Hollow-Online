@@ -5,6 +5,12 @@ invitation in a separate browser session for each player. Starting a real
 match requires all reserved seats. The four-seat scripted training round is
 still available. The opening is a separate shorter mode.
 
+- Each player gets two different random character cards in private. Offers
+  can overlap across seats. Everyone locks one card, or the server picks
+  from the player's own two cards at the 45-second limit. Chosen portraits
+  become public after selection, but roles are assigned separately and
+  shown only to their owners. First Dawn begins when everyone acknowledges
+  their role or after 25 seconds. It still has its own full 40-second clock.
 - The authoritative server deals the Tryal distribution for the configured
   room size. At 6–12 players the two starting Witch Tryals are dealt to
   different seats. The Witches share only their side’s lock-in privately.
@@ -16,8 +22,8 @@ still available. The opening is a separate shorter mode.
   elimination also eliminates the linked partner. No second elimination if
   the original target survives or if a Tryal knocked them out. Curse removes
   the link from either portrait and discards one card.
-- Reed’s Quiet Lantern is live in a small-deck match when a player joins
-  under the unique name **Reed**. It can be committed once during Confession,
+- Reed’s Quiet Lantern is live in a small-deck match when a player
+  picks the **Reed** character, regardless of display name. It can be committed once during Confession,
   protects against the direct Night attack without revealing a Tryal, and
   shows the remaining public count after resolution. Other ability badges
   open design descriptions only. This is not yet the complete planned deck

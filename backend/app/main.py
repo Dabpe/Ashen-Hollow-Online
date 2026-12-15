@@ -19,6 +19,8 @@ playtest_access = PlaytestAccess.from_env()
 app = FastAPI(title="Ashen Hollow", docs_url=None, redoc_url=None, openapi_url=None)
 NIGHT_MS = max(400, int(os.environ.get("ASHEN_NIGHT_MS", "24000")))
 DAWN_MS = max(400, int(os.environ.get("ASHEN_DAWN_MS", "40000")))
+CHARACTER_MS = max(400, int(os.environ.get("ASHEN_CHARACTER_MS", "45000")))
+ROLE_MS = max(400, int(os.environ.get("ASHEN_ROLE_MS", "25000")))
 MATCH_SLOT_MS = max(400, int(os.environ.get("ASHEN_MATCH_SLOT_MS", "12000")))
 CONFESSION_MS = max(400, int(os.environ.get("ASHEN_CONFESSION_MS", "18000")))
 CONSPIRACY_MS = max(400, int(os.environ.get("ASHEN_CONSPIRACY_MS", "24000")))
@@ -46,7 +48,7 @@ class CreateRoom(Identity):
 
 
 class Action(StrictBody):
-    type: Literal["start", "dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
+    type: Literal["start", "pick_character", "ready_role", "dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
     target: Annotated[int, Field(ge=0, le=11)] | None = None
@@ -54,6 +56,7 @@ class Action(StrictBody):
     table_card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
     slot: Annotated[int, Field(ge=0, le=8)] | None = None
     card_id: Annotated[str, StringConstraints(max_length=48)] | None = None
+    character: Annotated[str, StringConstraints(max_length=24)] | None = None
     use_skill: Annotated[bool, Field(strict=True)] = False
     fill: bool = False
     preset: Preset = "guard_save"
@@ -130,7 +133,13 @@ async def phase_clock(room: Room) -> None:
         table = room.table
         if table.deadline() != due or now_ms() < due:
             continue
-        if table.phase == "dawn":
+        if table.phase == "character_pick":
+            table.finish_character_pick(now_ms() + ROLE_MS)
+            room.publish()
+        elif table.phase == "role_reveal":
+            table.finish_role_reveal(now_ms() + DAWN_MS)
+            room.publish()
+        elif table.phase == "dawn":
             table.finish_dawn()
             room.publish()
         elif table.phase == "night" and table.mode == "match":
@@ -218,12 +227,14 @@ async def act(code: str, action: Action, authorization: TokenHeader = None):
     seat = auth(room, authorization)
     before = room.table.phase
     try:
-        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS, MATCH_SLOT_MS, CONSPIRACY_MS)
+        public = room.table.apply(seat, action, now_ms(), NIGHT_MS, DAWN_MS, MATCH_SLOT_MS, CONSPIRACY_MS, CHARACTER_MS, ROLE_MS)
     except RuleError as exc:
         raise HTTPException(409, str(exc)) from exc
     after = room.table.phase
-    if before != after and room.table.deadline() is not None and (room.phase_task is None or room.phase_task.done()):
-        room.phase_task = asyncio.create_task(phase_clock(room))
+    if before != after:
+        if room.phase_task is not None and not room.phase_task.done():
+            room.phase_task.cancel()
+        room.phase_task = asyncio.create_task(phase_clock(room)) if room.table.deadline() is not None else None
     if public:
         room.publish()
     else:

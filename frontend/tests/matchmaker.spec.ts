@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {test,expect} from "@playwright/test";
 
 test("Matchmaker stages two seats before confirming to the public table",async({browser,baseURL})=>{
@@ -13,7 +14,8 @@ test("Matchmaker stages two seats before confirming to the public table",async({
       if(!i)room=await page.locator(".room-label b").innerText();
       await expect(page.getByText(`Your seat: ${names[i]}`,{exact:true})).toBeVisible();
     }
-    await p[0].getByRole("button",{name:"Start first Dawn"}).click();
+    await p[0].getByRole("button",{name:"Start character selection"}).click();
+    await enterDawn(p);
     await p[3].getByRole("button",{name:"Place by Reed",exact:true}).click();
     await p[3].getByRole("button",{name:"Lock Black Cat placement"}).click();
     await expect(p[0].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});

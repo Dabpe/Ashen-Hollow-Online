@@ -1,3 +1,4 @@
+import {lockCharacter, offers, readyRole} from "./setup-flow";
 import {test, expect, devices, type Page} from "@playwright/test";
 
 test("four independent seats finish the opening in Cat-first clockwise order", async ({browser,baseURL},info) => {
@@ -20,7 +21,7 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
     await host.getByRole("button",{name:"Host a table"}).click();
     const room=(await host.locator(".room-label b").innerText()).trim();
     await host.getByLabel("Playtest mode").selectOption("opening");
-    await expect(host.getByRole("button",{name:"Start first Dawn"})).toBeDisabled();
+    await expect(host.getByRole("button",{name:"Start character selection"})).toBeDisabled();
     // Join sequentially so the seat IDs and the expected clockwise order match.
     for (let i=1;i<4;i++) {
       await pages[i].goto(`/?room=${room}`);
@@ -29,7 +30,24 @@ test("four independent seats finish the opening in Cat-first clockwise order", a
       await expect(host.getByText(`${names[i]} took a seat.`,{exact:true})).toBeVisible();
     }
     await expect(host.getByText("4 players · 5 starting Tryals each · set automatically")).toBeVisible();
-    await host.getByRole("button",{name:"Start first Dawn"}).click();
+    await host.getByRole("button",{name:"Start character selection"}).click();
+    await expect(offers(pages[1])).toHaveCount(2);
+    const options = await offers(pages[1]).evaluateAll(items => items.map(n => n.getAttribute("aria-label")));
+    expect(new Set(options).size).toBe(2);
+    expect(await pages[1].getByRole("dialog",{name:/^You are/}).count()).toBe(0);
+    await lockCharacter(pages[1],1);
+    const picked = options[1]!.slice("Pick ".length);
+    await expect(pages[1].getByText(`${picked} locked in.`,{exact:true})).toBeVisible();
+    await pages[1].reload();
+    await expect(pages[1].getByText(`${picked} locked in.`,{exact:true})).toBeVisible();
+    await Promise.all([pages[0],pages[2],pages[3]].map(p=>lockCharacter(p)));
+    const roleModal = pages[1].getByRole("dialog",{name:/^You are/});
+    await expect(roleModal.getByText(picked,{exact:true})).toBeVisible();
+    const bounds = await roleModal.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(Math.abs(bounds!.y + bounds!.height / 2 - (pages[1].viewportSize()?.height ?? 0) / 2)).toBeLessThan(12);
+    await Promise.all(pages.map(p=>readyRole(p)));
+    await expect(roleModal).toHaveCount(0);
     await Promise.all(pages.map(async (p)=>await expect(p.getByRole("heading",{name:"The lanterns are low"})).toBeVisible()));
     let totalDawnControls=0;
     let witch:Page|undefined;

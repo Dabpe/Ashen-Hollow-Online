@@ -6,7 +6,7 @@ from typing import Literal, NotRequired, TypedDict
 
 from .tryal_deal import deal_tryals, setup_for
 
-Phase = Literal["lobby", "dawn", "day", "tryal", "conspiracy_reveal", "conspiracy_pass",
+Phase = Literal["lobby", "character_pick", "role_reveal", "dawn", "day", "tryal", "conspiracy_reveal", "conspiracy_pass",
                 "night", "confession", "morning", "complete", "match_over"]
 Mode = Literal["opening", "scripted", "match"]
 EventKind = Literal["table", "turn", "card", "draw", "reveal", "cat", "night", "dawn"]
@@ -34,6 +34,8 @@ RNG = SystemRandom()
 Preset = Literal["guard_save", "unprotected"]
 ROLE_NAMES = ("Villager", "Villager", "Guard", "Witch")
 SEAT_NAMES = ("Moss", "Fern", "Rowan", "Bramble")
+CHARACTERS = ("moss", "fern", "rowan", "bramble", "hazel", "alder", "juniper", "clover",
+              "pip", "sorrel", "sage", "reed", "thistle", "willow", "ash")
 CARDS = {
     "evidence": ("Evidence", 3, "Add 3 accusations."),
     "accusation": ("Accusation", 1, "Add 1 accusation."),
@@ -68,6 +70,7 @@ class Seat:
     stocks_cards: list[tuple[str, str]] = field(default_factory=list)
     witch_aligned: bool = False
     lantern_uses: int | None = None
+    character: str | None = None
 
 
 @dataclass
@@ -105,6 +108,9 @@ class Table:
     conspiracy_picks: dict[int, int] = field(default_factory=dict)
     conspiracy_received: dict[int, str] = field(default_factory=dict)
     accepted: dict[tuple[int, str], None] = field(default_factory=dict)
+    character_offers: list[list[str]] = field(default_factory=list)
+    character_picks: dict[int, str] = field(default_factory=dict)
+    role_ready: set[int] = field(default_factory=set)
 
     def event(self, text: str, *, kind: EventKind = "table", actor: int | None = None,
               target: int | None = None, source: int | None = None, card: str | None = None) -> None:
@@ -152,7 +158,32 @@ class Table:
         self.phase, self.active = "day", 0
         self.event(f"Day 1. {self.seats[0].name} goes first. The fixture begins with four accusations on {self.seats[1].name}.", kind="turn", actor=0)
 
-    def start_opening(self, deadline_ms: int, mode: Mode = "opening") -> None:
+    def begin_character_pick(self, deadline_ms: int, mode: Mode) -> None:
+        if len(self.seats) != self.capacity:
+            raise RuleError(f"This room needs {self.capacity} human players before it can start.")
+        self.mode, self.phase, self.deadline_ms = mode, "character_pick", deadline_ms
+        self.character_offers = [RNG.sample(CHARACTERS, 2) for _ in self.seats]
+        self.event("The cast gathers. Each player chooses from two character cards.")
+
+    def finish_character_pick(self, deadline_ms: int) -> None:
+        if self.phase != "character_pick":
+            return
+        assert self.mode in ("opening", "match")
+        for i, seat in enumerate(self.seats):
+            seat.character = self.character_picks[i] if i in self.character_picks else RNG.choice(self.character_offers[i])
+        self.character_offers.clear()
+        self.character_picks.clear()
+        self.start_opening(deadline_ms, self.mode, phase="role_reveal")
+
+    def finish_role_reveal(self, deadline_ms: int) -> None:
+        if self.phase != "role_reveal":
+            return
+        self.phase, self.deadline_ms = "dawn", deadline_ms
+        self.role_ready.clear()
+        self.event("First Dawn. Keep your Tryals private. The Black Cat will be revealed when the lantern lights.")
+
+    def start_opening(self, deadline_ms: int, mode: Mode = "opening", *,
+                      phase: Literal["dawn", "role_reveal"] = "dawn") -> None:
         if len(self.seats) != self.capacity:
             raise RuleError(f"This room needs {self.capacity} human players before it can start.")
         tryal_hands = deal_tryals(len(self.seats))
@@ -169,14 +200,17 @@ class Table:
         for seat, tryals in zip(self.seats, tryal_hands, strict=True):
             seat.tryals = tryals
             seat.witch_aligned = "Witch" in seat.tryals
-            seat.lantern_uses = 1 if mode == "match" and seat.name.casefold() == "reed" else None
+            seat.lantern_uses = 1 if mode == "match" and seat.character == "reed" else None
             seat.hand = [self.deck.pop() for _ in range(3)]
         if mode == "match":
             self.deck.append(CONSPIRACY_CARD)
             RNG.shuffle(self.deck)
             self.deck.insert(0, NIGHT_CARD)
-        self.mode, self.phase, self.deadline_ms = mode, "dawn", deadline_ms
-        self.event("First Dawn. Keep your Tryals private. The Black Cat will be revealed when the lantern lights.")
+        self.mode, self.phase, self.deadline_ms = mode, phase, deadline_ms
+        if phase == "role_reveal":
+            self.event("Characters locked. Your role was dealt in secret.")
+        else:
+            self.event("First Dawn. Keep your Tryals private. The Black Cat will be revealed when the lantern lights.")
 
     def finish_dawn(self) -> None:
         if self.phase != "dawn":
@@ -238,7 +272,7 @@ class Table:
     def deadline(self) -> int | None:
         if self.phase == "night" and self.mode == "match":
             return self.secret_deadline_ms
-        if self.phase in ("dawn", "night", "confession", "conspiracy_reveal", "conspiracy_pass"):
+        if self.phase in ("character_pick", "role_reveal", "dawn", "night", "confession", "conspiracy_reveal", "conspiracy_pass"):
             return self.deadline_ms
         return None
 
@@ -711,13 +745,14 @@ class Table:
         self.event(self.outcome["text"], kind="dawn")
 
     def apply(self, seat_id: int, action, now_ms: int, night_ms: int, dawn_ms: int = 20000,
-              match_slot_ms: int = 12000, conspiracy_ms: int = 24000) -> bool:
+              match_slot_ms: int = 12000, conspiracy_ms: int = 24000,
+              character_ms: int = 45000, role_ms: int = 25000) -> bool:
         """Return True only for a public update. A private choice changes no public revision."""
         key = (seat_id, action.id)
         if key in self.accepted:
             return False
         if (deadline := self.deadline()) is not None and now_ms >= deadline:
-            raise RuleError("Secret choices have closed. Wait for the table to update.")
+            raise RuleError("This step has ended. Wait for the table to update.")
         if action.revision != self.revision:
             raise RuleError("The table changed. Review the current state first.")
         if any(i is not None and not 0 <= i < len(self.seats) for i in (action.target, action.source)):
@@ -730,9 +765,23 @@ class Table:
         public = True
         if action.type == "start" and self.phase == "lobby" and seat_id == 0:
             if action.mode in ("opening", "match"):
-                self.start_opening(now_ms + dawn_ms, action.mode)
+                self.begin_character_pick(now_ms + character_ms, action.mode)
             else:
                 self.start(action.fill, action.preset)
+        elif action.type == "pick_character" and self.phase == "character_pick":
+            if seat_id in self.character_picks:
+                raise RuleError("Your character choice is already locked.")
+            if action.character not in self.character_offers[seat_id]:
+                raise RuleError("Choose one of the two character cards you were offered.")
+            self.character_picks[seat_id] = action.character
+            public = len(self.character_picks) == len(self.seats)
+            if public:
+                self.finish_character_pick(now_ms + role_ms)
+        elif action.type == "ready_role" and self.phase == "role_reveal":
+            self.role_ready.add(seat_id)
+            public = len(self.role_ready) == len(self.seats)
+            if public:
+                self.finish_role_reveal(now_ms + dawn_ms)
         elif action.type == "dawn" and self.phase == "dawn" and who.witch_aligned:
             if action.target is None:
                 raise RuleError("Choose a seat for the Black Cat.")
@@ -897,6 +946,7 @@ class Table:
         draw_available = self.draw_available() if self.mode == "match" else True
         seats = [
             {"id": i, "name": s.name, "bot": s.bot, "alive": s.alive,
+             **({"character": s.character} if s.character else {}),
              "count": len(s.hand), "accusations": s.accusations,
              "tableCards": ([{"id": cid, "kind": kind, "name": CARDS[kind][0], "color": "blue",
                             **({"linkedSeat": self.linked_seat(i)} if kind == "matchmaker" else {})}
@@ -922,7 +972,10 @@ class Table:
             "tryalTarget": self.trial_target, "deadlineMs": self.deadline_ms, "outcome": self.outcome,
             "you": {
                 "seat": seat_id, "host": seat_id == 0,
-                "role": self.role_for(seat_id) if self.phase != "lobby" and own.alive else None,
+                "role": self.role_for(seat_id) if self.phase not in ("lobby", "character_pick") and own.alive else None,
+                "characterPick": {"options": self.character_offers[seat_id][:], "selected": self.character_picks.get(seat_id)}
+                                 if self.phase == "character_pick" else None,
+                "roleReady": seat_id in self.role_ready if self.phase == "role_reveal" else None,
                 "tryals": own.tryals[:] if own.alive else [],
                 "hand": [{"id": cid, "kind": k, "name": CARDS[k][0], "effect": CARDS[k][1],
                           "detail": CARDS[k][2], "targets": available_targets.get(k, [])}

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 const cmd = process.env.ASHEN_PYTHON ?? "python";
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 const kitURL = process.env.ASHEN_WIFI_TEST_URL;
-const clocks = { ASHEN_NIGHT_MS: "2200", ASHEN_DAWN_MS: "6500", ASHEN_MATCH_SLOT_MS: "5700",
+const clocks = { ASHEN_NIGHT_MS: "2200", ASHEN_DAWN_MS: "6500", ASHEN_CHARACTER_MS: "16000", ASHEN_ROLE_MS: "12000", ASHEN_MATCH_SLOT_MS: "5700",
   ASHEN_CONFESSION_MS: "5200", ASHEN_CONSPIRACY_MS: "6500" };
 export default defineConfig({
   testDir: "./tests",

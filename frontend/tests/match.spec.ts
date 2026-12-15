@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {test, expect, devices} from "@playwright/test";
 
 for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy"] as const) {
@@ -36,7 +37,8 @@ for (const scenario of ["guard-save", "elimination", "town-victory", "conspiracy
         await expect(p.getByText(`Your seat: ${names[i]}`,{exact:true})).toBeVisible();
       }
       await expect(host.getByLabel("Playtest mode")).toHaveValue("match");
-      await host.getByRole("button",{name:"Start first Dawn",exact:true}).click();
+      await host.getByRole("button",{name:"Start character selection",exact:true}).click();
+      await enterDawn(pages);
       await Promise.all(pages.map(p=>expect(p.getByRole("heading",{name:"The lanterns are low",exact:true})).toBeVisible()));
       const namesForRoles=await Promise.all(pages.map(p=>p.getByRole("heading",{name:/Only you/}).innerText()));
       const witch=namesForRoles.findIndex(x=>x.includes("Witch"));

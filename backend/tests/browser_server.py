@@ -6,8 +6,8 @@ TABLE_CARD_NAMES = ("Alder", "Fern", "Rowan", "Bramble")
 start_opening = Table.start_opening
 
 
-def start_with_browser_fixture(self, deadline_ms, mode="opening"):
-    start_opening(self, deadline_ms, mode)
+def start_with_browser_fixture(self, deadline_ms, mode="opening", **kw):
+    start_opening(self, deadline_ms, mode, **kw)
     if mode == "match" and tuple(seat.name for seat in self.seats) == ("Reed", "Fern", "Rowan", "Bramble"):
         # Production game logic, with a predictable Day round and no early interruption.
         for i, seat in enumerate(self.seats):

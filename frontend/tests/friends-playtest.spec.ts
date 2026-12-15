@@ -1,3 +1,4 @@
+import {enterDawn} from "./setup-flow";
 import {devices, expect, test, type Page} from "@playwright/test";
 
 const button = (p: Page, name: string) => p.getByRole("button",{name,exact:true});
@@ -63,7 +64,8 @@ test("private HTTPS invite joins four seats, restores a phone seat, and reaches 
       await expect(page.getByText(`Your seat: ${name}`,{exact:true})).toBeVisible();
     }
     await expect(alder.getByText("4/4 seats",{exact:true})).toBeVisible();
-    await button(alder,"Start first Dawn").click();
+    await button(alder,"Start character selection").click();
+    await enterDawn([alder,fern,rowan,bramble]);
     await button(rowan,"Place by Rowan").click();
     await button(rowan,"Lock Black Cat placement").click();
     await expect(heading(rowan,"Your turn")).toBeVisible({timeout:11000});

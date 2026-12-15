@@ -12,7 +12,7 @@ class MatchTests(unittest.TestCase):
         self.table = Table()
         for name in ("Moss","Fern","Rowan","Bramble"):
             self.table.add_seat(name,"test")
-        self.command(0,"start",mode="match",now=0)
+        self.table.start_opening(100, "match")
         self.witch=next(i for i,p in enumerate(self.table.seats) if p.witch_aligned)
         self.guard=next(i for i,p in enumerate(self.table.seats) if "Constable" in p.tryals)
         self.target=next(i for i in range(4) if i not in (self.guard,self.witch))

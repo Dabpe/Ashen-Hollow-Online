@@ -51,7 +51,7 @@ class RoomCapacityTests(unittest.TestCase):
                 def action(verb, seat, **kw):
                     return table.apply(seat, Action(type=verb, id=uuid4().hex, revision=table.revision, **kw),
                                        0, 500, dawn_ms=500, match_slot_ms=500)
-                action("start", 0, mode="match")
+                table.start_opening(500, "match")
                 deal = setup_for(size)
                 self.assertEqual(sum(s.witch_aligned for s in table.seats), deal.witch)
                 self.assertEqual(Counter(c for s in table.seats for c in s.tryals)["Constable"], 1)

@@ -10,15 +10,16 @@ import { BlackCatGuide, OwnTryals, roleHelp } from "./first-dawn";
 import { DemoIcon } from "./demo-icons";
 import { GripCard, PublicFlight } from "./card-motion";
 import { characterPreviews } from "./character-preview";
+import { CharacterPick, RoleReveal } from "./match-opening";
 
-type Phase = "lobby" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
+type Phase = "lobby" | "character_pick" | "role_reveal" | "dawn" | "day" | "tryal" | "conspiracy_reveal" | "conspiracy_pass" | "night" | "confession" | "morning" | "complete" | "match_over";
 type Mode = "match" | "opening" | "scripted";
 type SeatKey = { code: string; token: string };
 type AccessStatus = {required: boolean; allowed: boolean; inviteBase: string | null};
 type Card = { id: string; kind: string; name: string; effect: number; detail: string; targets: number[] };
 type DiscardPile = {total: number; cards: {kind: string; name: string; count: number}[]};
 type TableCard = {id: string; kind: string; name: string; color: "red" | "blue" | "green"; points?: number; linkedSeat?: number};
-type Player = { id: number; name: string; bot: boolean; alive: boolean; count: number; accusations: number; skill?: {id: "quiet_lantern"; remaining: number; maximum: number}; tryals: (string | null)[]; tableCards: TableCard[] };
+type Player = { id: number; name: string; character?: string; bot: boolean; alive: boolean; count: number; accusations: number; skill?: {id: "quiet_lantern"; remaining: number; maximum: number}; tryals: (string | null)[]; tableCards: TableCard[] };
 type PublicEvent = {
   id: number; text: string; day: number;
   kind: "table" | "turn" | "card" | "draw" | "reveal" | "cat" | "night" | "dawn";
@@ -33,6 +34,7 @@ type Snapshot = {
   tryalTarget: number | null; deadlineMs: number | null;
   outcome: {kind: "saved" | "eliminated" | "quiet"; target: number | null; linkedTarget?: number; text: string} | null;
   you: {seat: number; host: boolean; role: string | null; hand: Card[]; tryals: string[];
+    characterPick: {options: string[]; selected: string | null} | null; roleReady: boolean | null;
     canDraw: boolean; canEnd: boolean; canPlay: boolean; canReveal: boolean; canPass: boolean;
     night: {kind: "choose" | "protect"; selected: number | null; locked: boolean; targets: number[]; privateDeadlineMs?: number} | null;
     dawn: {selected: number | null; locked: boolean; allies?: number[]} | null;
@@ -40,8 +42,8 @@ type Snapshot = {
     conspiracy: {target: number; slots: number[]; selected: number | null} | null;
     conspiracyReceived: string | null; viewRevision: number};
 };
-type Action = { type: "start" | "dawn" | "play" | "reveal" | "conspiracy_reveal" | "conspiracy_take" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
-  target?: number; source?: number; table_card_id?: string; card_id?: string; slot?: number; fill?: boolean; use_skill?: boolean; preset?: string; mode?: Mode };
+type Action = { type: "start" | "pick_character" | "ready_role" | "dawn" | "play" | "reveal" | "conspiracy_reveal" | "conspiracy_take" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
+  target?: number; source?: number; table_card_id?: string; card_id?: string; character?: string; slot?: number; fill?: boolean; use_skill?: boolean; preset?: string; mode?: Mode };
 const storageKey = "ashen-first-playable-seat";
 const inviteStorageKey = "ashen-invite-key";
 function readSession(key: string) {
@@ -55,7 +57,7 @@ function writeSession(key: string, value: string | null) {
 }
 const cast = ["moss", "fern", "rowan", "bramble", "hazel", "alder", "juniper", "clover", "pip", "sorrel", "sage", "reed", "thistle", "willow", "ash"];
 const castIds = new Set([...cast, "cat"]);
-const portraitFor = (p: Player) => cast.includes(p.name.trim().toLowerCase()) ? p.name.trim().toLowerCase() : cast[p.id % cast.length];
+const portraitFor = (p: Player) => p.character ?? (cast.includes(p.name.trim().toLowerCase()) ? p.name.trim().toLowerCase() : cast[p.id % cast.length]);
 const powerFor = (p: Player) => characterPreviews[portraitFor(p)];
 function seatPosition(index: number, count: number): CSSProperties {
   const angle = Math.PI/2 + 2*Math.PI*index/count;
@@ -256,7 +258,7 @@ function PublicLog({entries, players, seatName, onLeave}: {
   </aside>;
 }
 
-const friendlyPhase: Record<Phase, string> = {lobby: "The lobby", dawn: "First Dawn", day: "Day 1", tryal: "Tryal", conspiracy_reveal: "Conspiracy · 1 of 2", conspiracy_pass: "Conspiracy · Tryal exchange", night: "Night", confession: "Before the bell", morning: "Morning", complete: "Playtest complete", match_over: "Match over"};
+const friendlyPhase: Record<Phase, string> = {lobby: "The lobby", character_pick: "Character selection", role_reveal: "Private role", dawn: "First Dawn", day: "Day 1", tryal: "Tryal", conspiracy_reveal: "Conspiracy · 1 of 2", conspiracy_pass: "Conspiracy · Tryal exchange", night: "Night", confession: "Before the bell", morning: "Morning", complete: "Playtest complete", match_over: "Match over"};
 
 class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -535,7 +537,7 @@ function App() {
         <button type="button" className="guide-button" aria-label="Card guide" title="Card guide" onClick={() => setGuideOpen(true)}><DemoIcon kind="book"/></button>
       </header>
       <main>{content}</main>
-      {(guideOpen || marker) && <CardBook focus={marker?.kind} context={marker?.context} onClose={() => {setGuideOpen(false);setMarker(null);}} />}
+      {table?.phase !== "character_pick" && table?.phase !== "role_reveal" && (guideOpen || marker) && <CardBook focus={marker?.kind} context={marker?.context} onClose={() => {setGuideOpen(false);setMarker(null);}} />}
       <footer>Friends-only prototype • {table?.mode === "scripted" ? "Scripted Day-to-Night round" : table?.mode === "opening" ? "Opening playtest" : "4–12 player small-deck match"}</footer>
     </div>
   );
@@ -576,6 +578,19 @@ function App() {
     </section>
   );
   const me = table.players[table.you.seat];
+  if (table.phase === "character_pick" || table.phase === "role_reveal") {
+    const openingProps = {seconds: Math.max(0, Math.ceil(((table.deadlineMs ?? now) - now) / 1000)),
+      enabled: online && !pending, error, renderArt: (id: string) => <Art id={id} />};
+    return frame(<><div className="hero panel" aria-hidden="true"><h1>The cast gathers</h1><p>First Dawn is coming.</p></div>
+      {table.phase === "character_pick" && table.you.characterPick &&
+        <CharacterPick key={table.code + ":cast"} {...openingProps} match={table.mode === "match"}
+          options={table.you.characterPick.options} locked={table.you.characterPick.selected}
+          onPick={character => void run({type:"pick_character",character})}/>}
+      {table.phase === "role_reveal" && table.you.role &&
+        <RoleReveal key={table.code + ":role"} {...openingProps} role={table.you.role} character={me?.character}
+          acknowledged={table.you.roleReady === true} onReady={() => void run({type:"ready_role"})}/>}
+    </>, "at-dawn");
+  }
   const card = table.you.hand.find(c => c.id === pickedCard);
   const gripped = table.you.hand.find(c => c.id === grippedCard);
   const inspecting = me?.alive ? table.you.hand.find(c => c.id === inspectedCard) : undefined;
@@ -863,7 +878,7 @@ function App() {
                 <option value="guard_save">Guard saves the target</option><option value="unprotected">Attack goes unprotected</option>
               </select></label>}
               <button className="gold" disabled={pending || !online || !canStart}
-                onClick={() => void run({type:"start",mode,fill,preset})}>{mode !== "scripted" ? "Start first Dawn" : "Start prototype"}</button>
+                onClick={() => void run({type:"start",mode,fill,preset})}>{mode !== "scripted" ? "Start character selection" : "Start prototype"}</button>
               {mode !== "scripted" && table.players.length < roomSize && <p>Waiting for {roomSize - table.players.length} more. {roomSize === 4 && "Training can fill empty seats."}</p>}
             </div>}
             {!table.you.host && <p>Waiting for the host to start.</p>}

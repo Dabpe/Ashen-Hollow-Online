@@ -10,6 +10,7 @@ class QuietLanternTests(unittest.TestCase):
         self.t = Table()
         for i, name in enumerate(("REED", "Fern", "Rowan", "Bramble")):
             self.t.add_seat(name, str(i))
+        self.t.seats[0].character = "reed"
         self.t.start_opening(100, "match")
         self.t.dawn_pick = 0
         self.t.finish_dawn()
