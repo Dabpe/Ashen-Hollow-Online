@@ -41,7 +41,10 @@ test("twelve independent browsers fill the room and render the approved table",a
     await expect(guide.getByText(/each copy skips/i)).toBeVisible();
     await guide.getByRole("button",{name:"Close",exact:true}).click();
     await phone.getByRole("button",{name:"Draw 2 and end",exact:true}).click();
-    await expect(host.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
+    // The real shuffled deck may draw Conspiracy before passing the turn.
+    await expect(host.getByRole("heading",{name:/^(Your turn|The Black Cat calls for a Tryal)$/})).toBeVisible();
+    if (await host.getByRole("heading",{name:"The Black Cat calls for a Tryal",exact:true}).isVisible())
+      await expect(phone.getByText("You drew Conspiracy. Choose which Tryal to reveal.",{exact:true})).toBeVisible();
   } finally {
     await Promise.all(contexts.map(c=>c.close()));
   }
