@@ -29,7 +29,9 @@ still available. The opening is a separate shorter mode.
 - Play a card and your turn stays active. Use **End turn** when you’re
   finished, or play another card. **Draw 2 and end** passes automatically
   after any required Night or Conspiracy sequence.
-- Matchmaker takes two other living seats. A successful direct Night
+- Matchmaker guides you through two other living seats. The first drop
+  highlights the available partners; tap one or drag again, then **Confirm link**.
+  Both picks stay private until confirmed. A successful direct Night
   elimination also eliminates the linked partner. No second elimination if
   the original target survives or if a Tryal knocked them out. Curse removes
   the link from either portrait and discards one card.
