@@ -48,7 +48,7 @@ class CreateRoom(Identity):
 
 
 class Action(StrictBody):
-    type: Literal["start", "pick_character", "ready_role", "dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
+    type: Literal["start", "pick_character", "ready_role", "dawn", "end_dawn", "play", "reveal", "conspiracy_reveal", "conspiracy_take", "draw", "end", "pass", "night", "confess", "continue"]
     id: Annotated[str, StringConstraints(min_length=8, max_length=80)]
     revision: Annotated[int, Field(ge=0)]
     target: Annotated[int, Field(ge=0, le=11)] | None = None

@@ -46,6 +46,33 @@ class OpeningTests(unittest.TestCase):
         self.assertNotIn("Witch chose", str(after["log"]))
         self.assertNotIn("dawn_pick", after)
 
+    def test_only_locking_witch_can_end_dawn_without_waiting(self):
+        t = self.table = Table(capacity=6)
+        for i in range(6):
+            t.add_seat(f"Player {i}", "test")
+        t.start_opening(11000, "match")
+        witch, ally = [i for i, s in enumerate(t.seats) if s.witch_aligned]
+        villager = next(i for i, s in enumerate(t.seats) if not s.witch_aligned)
+        with self.assertRaisesRegex(RuleError, "who locked"):
+            self.command(witch, "end_dawn")
+        before = t.snapshot(villager)
+        self.assertFalse(self.command(witch, "dawn", target=villager))
+        self.assertEqual(t.snapshot(villager), before)
+        self.assertTrue(t.snapshot(witch)["you"]["dawn"]["canEnd"])
+        self.assertFalse(t.snapshot(ally)["you"]["dawn"]["canEnd"])
+        for other in (ally, villager):
+            with self.assertRaisesRegex(RuleError, "who locked"):
+                self.command(other, "end_dawn")
+        self.assertTrue(self.command(witch, "end_dawn", now=2000))
+        self.assertIsNone(t.deadline())
+        self.assertEqual(t.turns_finished, set())
+        for i in range(6):
+            view = t.snapshot(i)
+            self.assertEqual((view["phase"], view["blackCat"], view["active"]), ("day", villager, villager))
+            self.assertIsNone(view["you"]["dawn"])
+            self.assertNotIn("actor", view["log"][-1])
+            self.assertEqual(view["you"]["canDraw"], i == villager)
+
     def test_clockwise_opening_ends_only_after_four_turns(self):
         witch = self.start()
         self.command(witch, "dawn", target=2)
