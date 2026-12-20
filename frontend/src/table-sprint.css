@@ -292,3 +292,31 @@
   .turn-finish-bar[data-gripping=true] { visibility: hidden; }
   .round-table:has(.turn-finish-bar) { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
 }
+
+.matchmaker-steps {
+  display:flex; align-items:center; justify-content:space-between; gap:.55rem 1rem;
+  position:fixed; z-index:12; inset-inline:1rem; bottom:1rem; max-width:710px;
+  margin:0 auto; padding:.55rem .7rem; color:#fff0fa; box-shadow:0 4px 17px #091a24cc;
+  background:#3b2a49; border:1px solid #dc9fce; border-radius:11px;
+}
+.matchmaker-steps small { display:block; color:#ffcbe7; font-weight:800; font-size:.69rem; letter-spacing:.03em; }
+.matchmaker-steps strong { display:block; font-size:.94rem; line-height:1.23; overflow-wrap:anywhere; }
+.matchmaker-steps p { margin:.18rem 0 0; font-size:.75rem; line-height:1.25; overflow-wrap:anywhere; }
+.matchmaker-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; }
+.matchmaker-controls button { min-height:40px; padding:.35rem .55rem; }
+.matchmaker-steps[data-gripping=true] { visibility:hidden; }
+.round-table:has(.matchmaker-steps) { padding-bottom:5rem; }
+.round-table .seated-table .seat[data-link-eligible=true] .seat-portrait { border-color:#ffc5e8; box-shadow:0 0 0 3px #e499d784,0 0 15px #f7b3e794; }
+.round-table .seated-table .seat[data-link-step] .seat-portrait { border-color:#ffde9b; box-shadow:0 0 0 3px #ffd387a0,0 0 14px #ffcf8389; }
+.matchmaker-seat-step {
+  position:absolute; left:50%; top:-.7rem; translate:-50% 0; z-index:2; pointer-events:none;
+  min-width:1.35rem; height:1.35rem; display:grid; place-items:center; border-radius:50%;
+  background:#ffe1a5; border:1px solid #5c4055; color:#412333; font-size:.75rem; font-weight:900;
+}
+@media (max-width:760px) {
+  .round-table .matchmaker-steps { position:fixed; z-index:12; display:grid; margin:0;
+    left:max(.55rem,env(safe-area-inset-left)); right:max(.55rem,env(safe-area-inset-right));
+    bottom:calc(.45rem + env(safe-area-inset-bottom)); box-shadow:0 4px 17px #091a24cc; }
+  .matchmaker-controls button { min-height:44px; }
+  .round-table:has(.matchmaker-steps) { padding-bottom:calc(8.5rem + env(safe-area-inset-bottom)); }
+}
