@@ -37,3 +37,46 @@
 }
 .private-hand-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
 .private-hand-heading button { min-height: 44px; }
+
+.cat-table-link { align-self: end; padding: .6rem .1rem; color: #f7dca5; }
+.dawn-cat-center {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  z-index: 3; display: grid; justify-items: center; gap: 5px;
+  width: max-content; max-width: 45%; text-align: center; pointer-events: none;
+}
+.dawn-cat-label,.dawn-cat-instruction {
+  color: #fff5de; background: #202038; border-radius: .5rem;
+  padding: 3px 7px; line-height: 1.15; font-size: .68rem;
+}
+.dawn-cat-label { color: #edc9ff; }
+.round-table button.dawn-cat-card,button.lifted-card.dawn-cat-card {
+  pointer-events: auto; display: grid; justify-items: center; align-content: center; gap: 4px;
+  width: clamp(62px, 10vw, 86px); aspect-ratio: 4 / 5; padding: 5px;
+  border: 2px solid #eac5ff; border-radius: 11px; background: linear-gradient(145deg,#543876,#242235);
+  box-shadow: 0 4px 0 #21152e,0 0 22px #d592ff7c; color: #fff2fc; user-select: none;
+}
+.round-table button.dawn-cat-card.is-playable { touch-action: none; cursor: grab; }
+.round-table button.dawn-cat-card[data-chosen="true"] { opacity: .72; }
+.round-table button.dawn-cat-card.in-grip { opacity: .35; }
+button.lifted-card.dawn-cat-card { pointer-events: none; }
+.dawn-cat-card .dawn-cat-art, .dawn-cat-preview .dawn-cat-art {
+  display: block; width: 100%; aspect-ratio: 1; border-radius: 5px;
+  background: #34234c url('/art/card-guide/black-cat.webp') center / cover !important;
+}
+.dawn-cat-card strong,.lifted-card.dawn-cat-card strong { font: 750 .72rem/1.15 AshenDM,system-ui,sans-serif; color: #fff2fc; }
+.dawn-cat-preview {
+  position: absolute; inset: 1px auto auto calc(50% + 21px); pointer-events: none;
+  display: grid; place-items: center; width: 28px; height: 34px; padding: 2px;
+  border-radius: 6px; background: #332346; border: 1px solid #e0b2ff;
+  box-shadow: 0 3px 8px #19162a; rotate: 8deg; z-index: 2;
+}
+.dawn-cat-lock {
+  display: flex; align-items: center; justify-content: center; gap: .5rem 1rem;
+  flex-wrap: wrap; text-align: center; padding: .55rem; color: #f5dfbf;
+  background: #20333c; border-radius: 0 0 8px 8px; font-size: .86rem;
+}
+.dawn-cat-lock button { min-height: 44px; }
+@media (max-width: 550px) {
+  .dawn-cat-label,.dawn-cat-instruction { font-size: .58rem; }
+  .dawn-cat-preview { inset-inline-start: calc(50% + 12px); width: 22px; height: 28px; }
+}

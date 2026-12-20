@@ -14,6 +14,9 @@ still available. The opening is a separate shorter mode.
   become public after everyone picks. Roles are assigned separately and shown
   only to their owners. First Dawn starts when all are ready or after 25
   seconds, then has its own full 40-second clock.
+- At First Dawn only Witches see the Black Cat placement card. Drag it
+  onto a portrait (or tap a portrait / use the seat list) to preview.
+  Nothing reaches the table until the choice is locked and Dawn ends.
 - The authoritative server deals the Tryal distribution for the configured
   room size. At 6–12 players the two starting Witch Tryals are dealt to
   different seats. The Witches share only their side’s lock-in privately.
