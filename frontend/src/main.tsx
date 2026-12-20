@@ -41,12 +41,12 @@ type Snapshot = {
     characterPick: {options: string[]; selected: string | null; round: number} | null; roleReady: boolean | null;
     canDraw: boolean; canEnd: boolean; canPlay: boolean; canReveal: boolean; canPass: boolean;
     night: {kind: "choose" | "protect"; selected: number | null; locked: boolean; targets: number[]; privateDeadlineMs?: number} | null;
-    dawn: {selected: number | null; locked: boolean; allies?: number[]} | null;
+    dawn: {selected: number | null; locked: boolean; canEnd: boolean; allies?: number[]} | null;
     confession: {locked: boolean; slot: number | null; slots: number[]; canUseSkill?: boolean; usingSkill?: boolean} | null;
     conspiracy: {target: number; slots: number[]; selected: number | null} | null;
     conspiracyReceived: string | null; viewRevision: number};
 };
-type Action = { type: "start" | "pick_character" | "ready_role" | "dawn" | "play" | "reveal" | "conspiracy_reveal" | "conspiracy_take" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
+type Action = { type: "start" | "pick_character" | "ready_role" | "dawn" | "end_dawn" | "play" | "reveal" | "conspiracy_reveal" | "conspiracy_take" | "draw" | "end" | "pass" | "night" | "confess" | "continue";
   target?: number; source?: number; table_card_id?: string; card_id?: string; character?: string; slot?: number; fill?: boolean; use_skill?: boolean; preset?: string; mode?: Mode };
 const storageKey = "ashen-first-playable-seat";
 const inviteStorageKey = "ashen-invite-key";
@@ -754,7 +754,7 @@ function App() {
       </div>
       {isDawn && (dawn ? <>
         <BlackCatGuide choices={table.players.filter(p => p.alive)} selected={dawn.locked ? dawn.selected : selected?.id ?? null}
-          locked={dawn.locked} expired={seconds === 0} disabled={pending || !online}
+          locked={dawn.locked} canEnd={dawn.canEnd} expired={seconds === 0} disabled={pending || !online}
           onSelect={setPickedSeat}/>
         {!!dawn.allies?.length && <p className="dawn-allies"><strong>Fellow Witches:</strong> {dawn.allies.map(id => table.players.find(p => p.id === id)?.name).filter(Boolean).join(", ")}.</p>}
       </> : <p className="dawn-wait"><strong>What to do now:</strong> Check My Tryals, then wait for Dawn. The player who gets the Black Cat takes the first turn.</p>)}
@@ -886,6 +886,12 @@ function App() {
               onPointerDown={beginTouch}
               onPointerUp={e => finishTouch(e, () => { if (selected) void run({type:"dawn",target:selected.id}); })}
               onClick={() => { if (selected) void run({type:"dawn",target:selected.id}); }}>Lock Black Cat placement</button>
+          </div>}
+          {dawn?.canEnd && isDawn && seconds > 0 && <div className="dawn-cat-lock" aria-label="Finish Black Cat placement">
+            <span>Placement locked. Ready to start the first turn?</span>
+            <button type="button" className="gold" disabled={pending || !online}
+              onPointerDown={beginTouch} onPointerUp={e => finishTouch(e, () => void run({type:"end_dawn"}))}
+              onClick={() => void run({type:"end_dawn"})}>End turn</button>
           </div>}
           {table.phase !== "lobby" && <PublicFlight room={table.code} events={table.log} online={online} viewerSeat={table.you.seat}
             drawFace={kind => <CardArt kind={kind} className="flight-art"/>} />}

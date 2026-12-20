@@ -42,18 +42,22 @@ export function OwnTryals({faces, revealed, onClose}: {
   </dialog>;
 }
 
-export function BlackCatGuide({choices, selected, locked, disabled, expired, onSelect}: {
+export function BlackCatGuide({choices, selected, locked, canEnd, disabled, expired, onSelect}: {
   choices: {id: number; name: string}[]; selected: number | null; locked: boolean;
-  disabled: boolean; expired: boolean; onSelect: (id: number | null) => void;
+  canEnd: boolean; disabled: boolean; expired: boolean; onSelect: (id: number | null) => void;
 }) {
   const selectId = useId();
   const name = choices.find(p => p.id === selected)?.name;
   return <div className="cat-guide">
     <div><DemoIcon kind="black_cat"/><strong>First task: Place the Black Cat</strong></div>
-    {locked ? <p role="status">Placement locked{name ? ` for ${name}` : ""}. It stays secret until Dawn.</p> :
-      expired ? <p role="status">Time’s up. Waiting for the Black Cat reveal.</p> :
+    {expired ? <p role="status">Time’s up. Waiting for the Black Cat reveal.</p> :
+      locked ? <div className="cat-locked-status"><p role="status">Placement locked{name ? ` for ${name}` : ""}. {canEnd
+        ? "Use End turn to reveal the Cat and start the first turn."
+        : "The Cat stays secret until First Dawn ends."}</p>
+        {canEnd && <a className="cat-table-link" href="#public-table">Back to the table ↓</a>}
+      </div> :
       <>
-        <p>Drag the Black Cat from the center of the table onto any portrait, even yours. Then lock your placement. That player goes first.</p>
+        <p>Drag the Black Cat from the center of the table onto any portrait, even yours. Lock your placement, then use End turn to start the game. The Cat’s holder goes first.</p>
         <div className="cat-controls">
           <div className="cat-field"><label htmlFor={selectId}>Choose a player</label>
             <select id={selectId} value={selected ?? ""} disabled={disabled} onChange={e => onSelect(e.target.value === "" ? null : Number(e.target.value))}>

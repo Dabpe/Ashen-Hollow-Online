@@ -92,6 +92,7 @@ class Table:
     mode: Mode | None = None
     active: int | None = None
     dawn_pick: int | None = None
+    dawn_picker: int | None = None
     black_cat: int | None = None
     matchmaker: tuple[str, int, int] | None = None
     turns_finished: set[int] = field(default_factory=set)
@@ -820,8 +821,12 @@ class Table:
                 raise RuleError("Choose a seat for the Black Cat.")
             if self.dawn_pick is not None:
                 raise RuleError("Your choice is already locked.")
-            self.dawn_pick = action.target
+            self.dawn_pick, self.dawn_picker = action.target, seat_id
             public = False
+        elif action.type == "end_dawn" and self.phase == "dawn":
+            if not who.witch_aligned or self.dawn_pick is None or self.dawn_picker != seat_id:
+                raise RuleError("Only the Witch who locked the Black Cat can end First Dawn early.")
+            self.finish_dawn()
         elif action.type == "play" and self.phase == "day" and seat_id == self.active:
             self.play_card(seat_id, action)
         elif action.type == "reveal" and self.phase == "tryal" and seat_id == self.active:
@@ -948,6 +953,7 @@ class Table:
         dawn = None
         if self.phase == "dawn" and own.witch_aligned:
             dawn = {"locked": self.dawn_pick is not None, "selected": self.dawn_pick,
+                    "canEnd": self.dawn_picker == seat_id,
                     "allies": [i for i, s in enumerate(self.seats) if i != seat_id and s.witch_aligned]}
         night = None
         if self.phase == "night" and self.mode == "match" and (role := self.match_night_role(seat_id)):

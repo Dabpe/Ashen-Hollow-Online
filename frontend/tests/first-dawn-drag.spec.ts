@@ -32,6 +32,8 @@ for (const touch of [false, true]) {
       const lock = witch.getByRole("button",{name:"Lock Black Cat placement",exact:true});
       await expect(card).toBeVisible();
       await expect(lock).toBeDisabled();
+      const end = witch.getByRole("button",{name:"End turn",exact:true});
+      await expect(end).toHaveCount(0);
       await Promise.all(pages.slice(0,3).map(p => expect(p.getByRole("button",{name:label,exact:true})).toHaveCount(0)));
       await stage.evaluate(el=>el.scrollIntoView({block:"center"}));
       if (process.env.ASHEN_CAPTURE === "1") await stage.screenshot({path:info.outputPath("cat-before.png"),animations:"disabled"});
@@ -64,8 +66,24 @@ for (const touch of [false, true]) {
       if (process.env.ASHEN_CAPTURE === "1") await stage.screenshot({path:info.outputPath("cat-preview.png"),animations:"disabled"});
       if (touch) await lock.tap(); else await lock.click();
       await expect(witch.getByText(/Placement locked for Rowan/)).toBeVisible();
+      await expect(end).toBeEnabled();
+      await expect(observer.getByRole("button",{name:"End turn",exact:true})).toHaveCount(0);
       await expect(observer.getByRole("button",{name:"Black Cat",exact:true})).toHaveCount(0);
+      if (touch && process.env.ASHEN_CAPTURE === "1")
+        await witch.getByRole("region",{name:"Public table"}).screenshot({path:info.outputPath("dawn-end-turn.png"),animations:"disabled"});
+      if (!touch) {
+        const committed = witch.waitForResponse(res => res.url().endsWith("/actions") &&
+          res.request().postDataJSON().type === "end_dawn");
+        await end.click();
+        const response = await committed;
+        expect(response.ok()).toBe(true);
+        const first = await response.json();
+        expect(first.phase).toBe("day");
+        expect(first.active).toBe(2);
+      }
+      // The touch case leaves the new button unused to verify the timer fallback.
       await expect(target.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:10000});
+      await expect(end).toHaveCount(0);
       for (const p of pages) await expect(p.getByTestId("seat-2").getByRole("button",{name:"Black Cat",exact:true})).toBeVisible();
     } finally { await Promise.all(contexts.map(c=>c.close())); }
   });
