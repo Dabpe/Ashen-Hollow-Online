@@ -41,6 +41,8 @@ test("four separate seats see only the confirmed card and finish a Day round",as
     await pages[3].getByRole("button",{name:"Lock Black Cat placement",exact:true}).click();
     await expect(owner.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible({timeout:12000});
     await expect(witness.getByTestId("turn-owner")).toHaveText("Reed is taking the turn");
+    await expect(owner.getByRole("button",{name:"End turn",exact:true})).toHaveCount(0);
+    await expect(owner.getByRole("button",{name:"Draw 2 and end",exact:true})).toBeVisible();
     owner.on("request", req => {if(req.url().endsWith("/actions"))posts.push(req.method());});
     const localHand=owner.getByRole("group",{name:"Cards in your hand"});
     const evidence=localHand.getByRole("button",{name:"Inspect Evidence",exact:true});
@@ -84,12 +86,18 @@ test("four separate seats see only the confirmed card and finish a Day round",as
     await expect(evidence).toHaveCount(0);
     await expect(localHand.getByRole("button",{name:/^Inspect /})).toHaveCount(2);
     await expect(owner.getByRole("button",{name:"Draw 2 and end"})).toHaveCount(0);
+    await expect(owner.getByTestId("turn-owner")).toHaveText("You’re taking the turn");
+    await expect(witness.getByTestId("turn-owner")).toHaveText("Reed is taking the turn");
+    await expect(witness.getByRole("button",{name:"End turn",exact:true})).toHaveCount(0);
     await owner.getByRole("button",{name:"End turn",exact:true}).click();
+    await expect(owner.getByRole("button",{name:"End turn",exact:true})).toHaveCount(0);
     for (let i=1;i<4;i++) {
       const mover=pages[i];
       await expect(mover.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
       await mover.getByRole("button",{name:"Draw 2 and end",exact:true}).click();
       await expect(mover.getByRole("group",{name:"Cards in your hand"}).getByRole("button",{name:/^Inspect /})).toHaveCount(5);
+      await expect(mover.getByRole("button",{name:"End turn",exact:true})).toHaveCount(0);
+      await expect(pages[(i+1)%4].getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
     }
     await expect(owner.getByRole("heading",{name:"Your turn",exact:true})).toBeVisible();
     await expect(witness.getByTestId("turn-owner")).toHaveText("Reed is taking the turn");

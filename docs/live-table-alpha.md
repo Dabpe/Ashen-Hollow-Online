@@ -24,6 +24,9 @@ still available. The opening is a separate shorter mode.
   mirrored accusation/skill badges, fanned hand and public card guide.
   Public cards have inspectable badges; hidden hands and choices remain
   private. Staged card plays affect the table only after confirmation.
+- Play a card and your turn stays active. Use **End turn** when you’re
+  finished, or play another card. **Draw 2 and end** passes automatically
+  after any required Night or Conspiracy sequence.
 - Matchmaker takes two other living seats. A successful direct Night
   elimination also eliminates the linked partner. No second elimination if
   the original target survives or if a Tryal knocked them out. Curse removes
