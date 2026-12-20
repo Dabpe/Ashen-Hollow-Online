@@ -658,6 +658,11 @@ function App() {
     e.preventDefault();
     action();
   }
+  const endBlocked = pending || !online || !!card || !!gripped;
+  function endTurn() {
+    if (!table?.you.canEnd || endBlocked) return;
+    void run({type:"end"});
+  }
   const stagedSeat = table.you.canPlay && card ? (selected ?? (pairPlay ? source : undefined)) : undefined;
   function legalDrop(next: Card, id: number) {
     if (!table?.you.canPlay || pending || !online || !table.players.some(p => p.id === id && p.alive)) return false;
@@ -711,7 +716,7 @@ function App() {
     : isDawn ? "Waiting for the Black Cat reveal" : catReveal ? "Black Cat reveal" : cardPass ? "Tryals are changing hands"
     : isNight ? "Night choices are private" : table.phase === "confession" ? "Choices are private until the bell"
     : table.phase === "morning" ? "The Dawn report is in" : "The table is at rest";
-  const turnHint = table.you.canPlay ? table.you.canEnd ? "Play another card or end your turn." : "Tap a card in your hand to read it, or tap the deck to draw two cards and end your turn."
+  const turnHint = table.you.canPlay ? table.you.canEnd ? "Play another card or choose End turn." : "Play a card, or choose Draw 2 and end to pass automatically."
     : table.you.canReveal ? "Choose one face-down Tryal." : null;
   const heading = table.phase === "lobby" ? "Gather your friends" :
     isDawn ? "The lanterns are low" :
@@ -812,7 +817,7 @@ function App() {
                 : clearingLight === "night" ? "The village sleeps" : "The village gathers"}</span>
                 <strong>{conspiracyDraw ? "Conspiracy" : clearingLight === "night" ? "Nightfall" : "The Clearing"}</strong></div>}
               {!catPlacement && <div className="table-decks" aria-label="Deck and discard">
-                <div>{table.you.canDraw ? <button className="deck-back draw-trigger" type="button" disabled={pending || !online} aria-label="Draw 2 and end" title="Draw 2 and end your turn" onClick={() => void run({type:"draw"})}><DemoIcon kind="draw_deck"/></button> : <span aria-hidden="true" className="deck-back"><DemoIcon kind="draw_deck"/></span>}<small>{table.mode === "match" || table.mode === "opening" ? `${table.deckCount} in deck` : "Draw deck"}</small></div>
+                <div>{table.you.canDraw ? <button className="deck-back draw-trigger" type="button" disabled={pending || !online} aria-label="Draw 2 and end" title="Draw 2 and end your turn" onClick={() => void run({type:"draw"})}><DemoIcon kind="draw_deck"/><span className="deck-action-label" aria-hidden="true">Draw 2 &amp; end</span></button> : <span aria-hidden="true" className="deck-back"><DemoIcon kind="draw_deck"/></span>}<small>{table.mode === "match" || table.mode === "opening" ? `${table.deckCount} in deck` : "Draw deck"}</small></div>
                 {table.discardPile ? <button className="discard-trigger" type="button" aria-haspopup="dialog"
                   aria-label={`Inspect discard pile: ${table.discardPile.total} ${table.discardPile.total === 1 ? "card" : "cards"}`}
                   onClick={() => setDiscardOpen(true)}>
@@ -978,6 +983,11 @@ function App() {
           {me?.alive ? <>
             {table.you.conspiracyReceived && <p className="conspiracy-receipt"><strong>Last Conspiracy:</strong> You received {table.you.conspiracyReceived}.</p>}
             {table.you.hand.length > 0 && <p className="hand-hint">Drag to a seat or tap to inspect. Nothing is played until you confirm.</p>}
+            {table.you.canEnd && <div className="turn-finish-bar" data-gripping={!!gripped}>
+              <span role="status">{card ? "Confirm or cancel your next card first." : "Card played. You can play another or end your turn."}</span>
+              <button type="button" className="gold" disabled={endBlocked}
+                onPointerDown={beginTouch} onPointerUp={e=>finishTouch(e,endTurn)} onClick={endTurn}>End turn</button>
+            </div>}
             {table.you.canPlay && <div className="hand-actions">
               {card && <p>{preview()} {!selected && <a className="preview-link" href="#public-table">Go to the table</a>}</p>}
               {curse && selected && <div className="buttons curse-options" role="group" aria-label="Choose a Blue card to discard">
@@ -989,8 +999,7 @@ function App() {
                 {pairPlay && source && <button disabled={pending || !online} onClick={()=>{setPickedSource(null);setPickedSeat(null);}}>Change source</button>}
                 {card && <button className="gold" disabled={pending || !online || !canConfirm}
                   onPointerDown={beginTouch} onPointerUp={e=>finishTouch(e,confirmPlay)} onClick={confirmPlay}>Confirm play</button>}
-                {table.you.canPass && <button disabled={pending || !online} onClick={() => void run({type:"pass"})}>Pass turn</button>}
-                {table.you.canEnd && <button disabled={pending || !online} onClick={() => void run({type:"end"})}>End turn</button>}
+                {table.you.canPass && !table.you.canEnd && <button disabled={pending || !online} onClick={() => void run({type:"pass"})}>Pass turn</button>}
               </div>
             </div>}
             <div className="private-spread"><aside className="private-avatar"><small>{table.you.hand.length} in hand · {table.you.tryals.length} Tryals</small><div className="wood-avatar-frame"><button type="button" className="wood-portrait" aria-label="View your character" onClick={() => setProfileSeat(me.id)}><Art id={portraitFor(me)} /><DemoIcon kind="carving"/></button>

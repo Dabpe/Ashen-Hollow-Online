@@ -267,3 +267,28 @@
 .round-table .discard-body .discard-hint{font-size:.71rem;color:#bed9e2}
 @media(max-width:760px){.round-table .discard-inspector{width:min(100%,470px);max-width:100%;
  max-height:73dvh;margin:auto auto 0;border-radius:14px 14px 0 0}}
+
+/* The active player keeps the turn after confirmed plays. */
+.turn-finish-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: .55rem;
+  margin: .35rem 0 .55rem; padding: .45rem .55rem;
+  background: #183642; color: #fbf1d3; border: 1px solid #a99261; border-radius: 10px;
+  font-size: .8rem; line-height: 1.2;
+}
+.turn-finish-bar button { flex: none; min-width: 7rem; min-height: 44px; }
+.round-table .draw-trigger .deck-action-label {
+  position: absolute; bottom: calc(100% + 2px); left: 50%; translate: -50% 0;
+  white-space: nowrap; padding: 2px 4px; border-radius: 5px; line-height: 1.1;
+  background: #173441; color: #ffe8a7; border: 1px solid #baa365;
+  font-size: .59rem; font-weight: 750; pointer-events: none;
+}
+@media (max-width:760px) {
+  .round-table .turn-finish-bar {
+    position: fixed; z-index: 12; margin: 0;
+    left: max(.55rem,env(safe-area-inset-left)); right: max(.55rem,env(safe-area-inset-right));
+    bottom: calc(.45rem + env(safe-area-inset-bottom));
+    box-shadow: 0 4px 17px #091a24cc;
+  }
+  .turn-finish-bar[data-gripping=true] { visibility: hidden; }
+  .round-table:has(.turn-finish-bar) { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
+}
