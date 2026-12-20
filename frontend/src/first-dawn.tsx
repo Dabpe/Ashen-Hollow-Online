@@ -42,9 +42,9 @@ export function OwnTryals({faces, revealed, onClose}: {
   </dialog>;
 }
 
-export function BlackCatGuide({choices, selected, locked, disabled, expired, onSelect, onLock}: {
+export function BlackCatGuide({choices, selected, locked, disabled, expired, onSelect}: {
   choices: {id: number; name: string}[]; selected: number | null; locked: boolean;
-  disabled: boolean; expired: boolean; onSelect: (id: number | null) => void; onLock: () => void;
+  disabled: boolean; expired: boolean; onSelect: (id: number | null) => void;
 }) {
   const selectId = useId();
   const name = choices.find(p => p.id === selected)?.name;
@@ -53,7 +53,7 @@ export function BlackCatGuide({choices, selected, locked, disabled, expired, onS
     {locked ? <p role="status">Placement locked{name ? ` for ${name}` : ""}. It stays secret until Dawn.</p> :
       expired ? <p role="status">Time’s up. Waiting for the Black Cat reveal.</p> :
       <>
-        <p>Pick any player, including yourself. That player takes the first turn. Your choice stays off the public table until Dawn.</p>
+        <p>Drag the Black Cat from the center of the table onto any portrait, even yours. Then lock your placement. That player goes first.</p>
         <div className="cat-controls">
           <div className="cat-field"><label htmlFor={selectId}>Choose a player</label>
             <select id={selectId} value={selected ?? ""} disabled={disabled} onChange={e => onSelect(e.target.value === "" ? null : Number(e.target.value))}>
@@ -61,9 +61,9 @@ export function BlackCatGuide({choices, selected, locked, disabled, expired, onS
               {choices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
-          <button type="button" className="gold" disabled={disabled || selected === null} onClick={onLock}>Lock Black Cat placement</button>
+          <a className="cat-table-link" href="#dawn-cat-card">Go to the Black Cat card ↓</a>
         </div>
-        <small>You can also select a portrait on the table. If nobody on your side locks a choice in time, the game picks a seat.</small>
+        <small>Tap a portrait or use the list instead of dragging. If no Witch locks a choice in time, the game picks a seat.</small>
       </>}
   </div>;
 }

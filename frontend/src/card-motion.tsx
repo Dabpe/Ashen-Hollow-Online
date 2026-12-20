@@ -10,8 +10,9 @@ type Grip = {
   x0: number; y0: number; x: number; y: number; aimX: number; aimY: number; ox: number; oy: number;
 };
 
-export function GripCard({ready, label, chosen, tone, onInspect, onLift, onRelease, children}: {
+export function GripCard({ready, label, chosen, tone, onInspect, onLift, onRelease, children, className = "", opensDialog = true, scrollBoth = false}: {
   ready: boolean; label: string; chosen: boolean; tone: string; onInspect: () => void;
+  className?: string; opensDialog?: boolean; scrollBoth?: boolean;
   onLift: () => void; onRelease: (seat: number | null) => boolean; children: ReactNode;
 }) {
   const grip = useRef<Grip | null>(null);
@@ -53,6 +54,8 @@ export function GripCard({ready, label, chosen, tone, onInspect, onLift, onRelea
       const pointerY=g.aimY+g.oy;
       if (g.moved && pointerY<53 && window.scrollY>0)
         window.scrollBy({top:-Math.ceil((53-pointerY)*.19),behavior:"instant"});
+      if (scrollBoth && g.moved && pointerY>window.innerHeight-54)
+        window.scrollBy({top:Math.ceil((pointerY-window.innerHeight+54)*.19),behavior:"instant"});
       g.x += (g.aimX-g.x)*blend; g.y += (g.aimY-g.y)*blend;
       g.ghost.style.transform=pose(g.x,g.y-(fast?0:6),fast?0:limit((g.aimX-g.x)*.24,14),fast?1:1.04);
       g.frame = requestAnimationFrame(follow);
@@ -81,8 +84,8 @@ export function GripCard({ready, label, chosen, tone, onInspect, onLift, onRelea
     if (e && !g.moved) onInspect();
   }
   stop.current = () => finish();
-  return <button type="button" className={`card card-tone-${tone}${ready?" is-playable":""}`}
-    aria-label={label} aria-haspopup="dialog" data-chosen={chosen}
+  return <button type="button" className={`card card-tone-${tone}${ready?" is-playable":""} ${className}`}
+    aria-label={label} aria-haspopup={opensDialog ? "dialog" : undefined} data-chosen={chosen}
     onClick={e => { if (e.detail === 0 || performance.now() >= suppressPointerClick.current) onInspect(); }}
     onPointerDown={begin}
     onPointerMove={e => {

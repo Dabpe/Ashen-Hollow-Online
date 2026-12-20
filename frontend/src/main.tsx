@@ -289,6 +289,7 @@ function App() {
   const [fill, setFill] = useState(true);
   const [preset, setPreset] = useState("guard_save");
   const [pickedCard, setPickedCard] = useState<string | null>(null);
+  const [catGrip, setCatGrip] = useState(false);
   const [grippedCard, setGrippedCard] = useState<string | null>(null);
   const [profileSeat, setProfileSeat] = useState<number | null>(null);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -624,6 +625,8 @@ function App() {
   const isDawn = table.phase === "dawn";
   const isNight = table.phase === "night";
   const seconds = Math.max(0, Math.ceil(((table.deadlineMs || now) - now) / 1000));
+  const catPlacement = isDawn && !!dawn && !dawn.locked && seconds > 0;
+  const catReady = catPlacement && online && !pending;
   const privateSeconds = n?.privateDeadlineMs ? Math.max(0, Math.ceil((n.privateDeadlineMs - now) / 1000)) : seconds;
   const profilePlayer = table.players.find(p => p.id === profileSeat);
   const roomSize = table.capacity ?? 4;
@@ -633,7 +636,7 @@ function App() {
   const canTarget = (p: Player) => p.alive && (
     (!!card && table.you.canPlay && (pairPlay && source
       ? p.id !== table.you.seat && p.id !== source.id && (!linking || card.targets.includes(p.id)) : card.targets.includes(p.id)))
-    || (!!n && !n.locked && n.targets.includes(p.id)) || (!!dawn && !dawn.locked)
+    || (!!n && !n.locked && n.targets.includes(p.id)) || catPlacement
   );
   const canConfirm = !!selected && canTarget(selected) && (!curse || !!bluePick) && (!pairPlay || !!source);
   function confirmPlay() {
@@ -747,7 +750,7 @@ function App() {
       {isDawn && (dawn ? <>
         <BlackCatGuide choices={table.players.filter(p => p.alive)} selected={dawn.locked ? dawn.selected : selected?.id ?? null}
           locked={dawn.locked} expired={seconds === 0} disabled={pending || !online}
-          onSelect={setPickedSeat} onLock={() => {if (selected) void run({type:"dawn",target:selected.id});}}/>
+          onSelect={setPickedSeat}/>
         {!!dawn.allies?.length && <p className="dawn-allies"><strong>Fellow Witches:</strong> {dawn.allies.map(id => table.players.find(p => p.id === id)?.name).filter(Boolean).join(", ")}.</p>}
       </> : <p className="dawn-wait"><strong>What to do now:</strong> Check My Tryals, then wait for Dawn. The player who gets the Black Cat takes the first turn.</p>)}
     </section>}
@@ -791,17 +794,31 @@ function App() {
               <div className="playmat" aria-hidden="true">
                 <svg className="felt-inlay" viewBox="0 0 320 150" fill="none"><path d="M105 30q-50 30-50 46t50 45m110-91q50 30 50 46t-50 45M66 43q5 15-10 24-10-17 10-24Zm-15 28q10 21 23 21-5-24-23-21Zm13 29q9 18 31 15-14-14-31-15ZM254 43q-5 15 10 24 10-17-10-24Zm15 28q-10 21-23 21 5-24 23-21Zm-13 29q-9 18-31 15 14-14 31-15Z" stroke="currentColor" strokeWidth="2"/><path d="m160 10 35 65-35 65-35-65 35-65Z" stroke="currentColor"/></svg>
               </div>
-              <div className="clearing-center"><span>{conspiracyDraw ? (catReveal ? "The Black Cat stirs" : "Tryals change hands")
+              {catPlacement ? <div className="dawn-cat-center" id="dawn-cat-card">
+                <span className="dawn-cat-label">Only Witches can see this</span>
+                <GripCard className="dawn-cat-card" ready={catReady} label="Black Cat placement card"
+                  chosen={!!selected} tone="blue" opensDialog={false} scrollBoth
+                  onInspect={() => forestStage.current?.querySelector<HTMLButtonElement>(".target:not(:disabled)")?.focus()}
+                  onLift={() => setCatGrip(true)} onRelease={id => {
+                    setCatGrip(false);
+                    if (id === null || !catReady || !table.players.some(p => p.id === id && p.alive)) return false;
+                    setPickedSeat(id);
+                    return true;
+                  }}>
+                  <CardArt kind="black_cat" className="dawn-cat-art"/><strong>Black Cat</strong>
+                </GripCard>
+                <span className="dawn-cat-instruction">{selected ? "Drag again to move it" : "Drag onto a portrait"}</span>
+              </div> : <div className="clearing-center"><span>{conspiracyDraw ? (catReveal ? "The Black Cat stirs" : "Tryals change hands")
                 : clearingLight === "night" ? "The village sleeps" : "The village gathers"}</span>
-                <strong>{conspiracyDraw ? "Conspiracy" : clearingLight === "night" ? "Nightfall" : "The Clearing"}</strong></div>
-              <div className="table-decks" aria-label="Deck and discard">
+                <strong>{conspiracyDraw ? "Conspiracy" : clearingLight === "night" ? "Nightfall" : "The Clearing"}</strong></div>}
+              {!catPlacement && <div className="table-decks" aria-label="Deck and discard">
                 <div>{table.you.canDraw ? <button className="deck-back draw-trigger" type="button" disabled={pending || !online} aria-label="Draw 2 and end" title="Draw 2 and end your turn" onClick={() => void run({type:"draw"})}><DemoIcon kind="draw_deck"/></button> : <span aria-hidden="true" className="deck-back"><DemoIcon kind="draw_deck"/></span>}<small>{table.mode === "match" || table.mode === "opening" ? `${table.deckCount} in deck` : "Draw deck"}</small></div>
                 {table.discardPile ? <button className="discard-trigger" type="button" aria-haspopup="dialog"
                   aria-label={`Inspect discard pile: ${table.discardPile.total} ${table.discardPile.total === 1 ? "card" : "cards"}`}
                   onClick={() => setDiscardOpen(true)}>
                   <span className="deck-discard" aria-hidden="true">{table.discardPile.total}</span><small>Discard</small>
                 </button> : <div><span aria-hidden="true" className="deck-discard"><DemoIcon kind="discard"/></span><small>Discard</small></div>}
-              </div>
+              </div>}
             </>}
             {seatsVisible.map((p, i) => {
               const stocks = p?.tableCards.filter(c => c.kind === "stocks").length ?? 0;
@@ -819,11 +836,12 @@ function App() {
               return p ? <div key={i} data-testid={`seat-${i}`}
               data-position={pos}
               style={table.phase !== "lobby" ? seatPosition(pos,seatCount) : undefined}
-              data-drop-seat={table.phase === "day" ? p.id : undefined}
-              className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${cardPass && p.id === conspiracyTarget?.id ? "conspiracy-neighbor" : ""} ${p.id === publicCatHolder ? "conspiracy-cat-holder" : ""} ${gripped && legalDrop(gripped,p.id) ? "drop-ready" : ""}`}>
+              data-drop-seat={table.phase === "day" || (catReady && p.alive) ? p.id : undefined}
+              className={`seat ${table.active === i ? "active" : ""} ${!p.alive ? "out" : ""} ${p.id === pickedSeat || p.id === pickedSource ? "selected" : ""} ${cardPass && p.id === conspiracyTarget?.id ? "conspiracy-neighbor" : ""} ${p.id === publicCatHolder ? "conspiracy-cat-holder" : ""} ${(gripped && legalDrop(gripped,p.id)) || (catReady && catGrip && p.alive) ? "drop-ready" : ""}`}>
               <div className="table-avatar">{table.phase === "lobby" ? <span className="seat-anchor"><Art id={portraitFor(p)} className="seat-portrait" /></span>
-                : <button className="seat-anchor profile-trigger" aria-label={`View profile: ${p.name}`}
-                    aria-haspopup="dialog" onClick={() => setProfileSeat(p.id)}><Art id={portraitFor(p)} className="seat-portrait" /></button>}
+                : <button className="seat-anchor profile-trigger" aria-label={catReady && p.alive ? `Choose ${p.name} for the Black Cat` : `View profile: ${p.name}`}
+                    aria-haspopup={catReady && p.alive ? undefined : "dialog"}
+                    onClick={() => catReady && p.alive ? setPickedSeat(p.id) : setProfileSeat(p.id)}><Art id={portraitFor(p)} className="seat-portrait" /></button>}
                 {table.phase !== "lobby" && <><span className="acc-badge" aria-label={`${p.accusations} accusations`}>{p.accusations}</span>
                   {ability && <button className="role-badge" type="button" title={`${ability.ability} · ${ability.description} ${p.skill ? `(${p.skill.remaining}/${p.skill.maximum} left)` : "(preview)"}`} aria-label={`View ${p.name}’s skill`} onClick={() => setProfileSeat(p.id)}><DemoIcon kind={portraitFor(p)}/><span className="detail-tip" role="tooltip"><b>{ability.ability}</b><span>{ability.description}</span></span>{p.skill && <small>{p.skill.remaining}/{p.skill.maximum}</small>}</button>}</>}
               </div>
@@ -851,10 +869,19 @@ function App() {
                 <CardArt kind={card.kind} className="parked-art" /><strong>{card.name}</strong>
                 <small>{selected ? "Waiting for confirmation" : "Choose a destination"}</small>
               </aside>}
+              {catPlacement && !catGrip && selected?.id === p.id && <span className="dawn-cat-preview"
+                aria-label={`Private Black Cat preview by ${p.name}`}><CardArt kind="black_cat" className="dawn-cat-art"/></span>}
               {canTarget(p) && <button className="target" aria-pressed={p.id === pickedSeat} onClick={() => chooseSeat(p.id)} disabled={pending || !online}>{dawn ? "Place by" : n?.kind === "protect" ? "Protect" : scapegoat ? (source ? "Move to" : "Move from") : linking ? (source ? "Link with" : "Link") : "Select"} {p.name}</button>}
             </div> : <div className="seat empty" key={i}>Empty seat</div>;})}
             {conspiracyDraw && <ConspiracyScene key={`${table.code}:${conspiracyDraw.id}`} stageRef={forestStage} holder={publicCatHolder}/>}
           </div>
+          {catPlacement && <div className="dawn-cat-lock">
+            <span role="status">{selected ? `Private preview: ${selected.name}` : "Choose where the Black Cat goes."}</span>
+            <button type="button" className="gold" disabled={!catReady || !selected}
+              onPointerDown={beginTouch}
+              onPointerUp={e => finishTouch(e, () => { if (selected) void run({type:"dawn",target:selected.id}); })}
+              onClick={() => { if (selected) void run({type:"dawn",target:selected.id}); }}>Lock Black Cat placement</button>
+          </div>}
           {table.phase !== "lobby" && <PublicFlight room={table.code} events={table.log} online={online} viewerSeat={table.you.seat}
             drawFace={kind => <CardArt kind={kind} className="flight-art"/>} />}
           {table.phase === "lobby" && <div className="moment">
